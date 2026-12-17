@@ -5,12 +5,12 @@
 using System;
 using System.Collections.Generic;
 using System.Runtime.InteropServices;
+using Datadog.Unity.Core;
 using Datadog.Unity.Logs;
-using Newtonsoft.Json;
 
 namespace Datadog.Unity.WebGL
 {
-    public class DatadogWebGLLogger : DdLogger
+    internal class DatadogWebGLLogger : BaseDdLogger
     {
         private readonly string _loggerId;
 
@@ -18,6 +18,15 @@ namespace Datadog.Unity.WebGL
             : base(logLevel, sampleRate)
         {
             _loggerId = loggerId;
+        }
+
+        protected override void DestroyLogger()
+        {
+            // WebGL runs managed finalizers on the player thread.
+            if (_loggerId != null)
+            {
+                DDLogs_DestroyLogger(_loggerId);
+            }
         }
 
         public override void AddTag(string tag, string value = null)
@@ -41,7 +50,7 @@ namespace Datadog.Unity.WebGL
             {
                 { key, value },
             };
-            var jsonString = JsonConvert.SerializeObject(jsonArg);
+            var jsonString = DatadogJson.Serialize(jsonArg);
             DDLogs_AddAttribute(_loggerId, jsonString);
         }
 
@@ -53,7 +62,7 @@ namespace Datadog.Unity.WebGL
         internal override void PlatformLog(DdLogLevel level, string message,
             Dictionary<string, object> attributes = null, ErrorInfo error = null)
         {
-            var jsonAttributes = JsonConvert.SerializeObject(attributes);
+            var jsonAttributes = DatadogJson.Serialize(attributes);
             if (jsonAttributes == string.Empty)
             {
                 // Require an empty object for JSON.parse to work
@@ -77,15 +86,18 @@ namespace Datadog.Unity.WebGL
             {
                 DdLogLevel.Debug => "debug",
                 DdLogLevel.Info => "info",
-                DdLogLevel.Notice => "warn",
+                DdLogLevel.Notice => "notice",
                 DdLogLevel.Warn => "warn",
                 DdLogLevel.Error => "error",
-                DdLogLevel.Critical => "error",
+                DdLogLevel.Critical => "critical",
                 _ => throw new ArgumentOutOfRangeException(nameof(level), level, null)
             };
         }
 
         #region External Javascript Methods
+
+        [DllImport("__Internal")]
+        private static extern void DDLogs_DestroyLogger(string loggerId);
 
         [DllImport("__Internal")]
         private static extern void DDLogs_Log(string loggerId, string message, string level, string errorKind,

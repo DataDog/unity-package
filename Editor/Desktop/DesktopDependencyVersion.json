@@ -1,0 +1,45 @@
+{
+  "version": "0.12.0",
+  "artifacts": {
+    "windows": {
+      "name": "ddsdkcpp-v{version}-windows-x64-msvc143-md-shared-release.zip",
+      "sha256": "9b7e43aeaa00dc39263cde697ba91c0221746e24c42ec79e0b56858da080884c",
+      "destination": "Plugins/Desktop/SDK/Windows",
+      "strip_prefix": "ddsdkcpp-v{version}-windows-x64-msvc143-md-shared-release",
+      "files": {
+        "ddsdkcpp.dll": "bin/ddsdkcpp.dll",
+        "ddsdkcpp.pdb": "bin/ddsdkcpp.pdb",
+        "LICENSE.md": "LICENSE.md",
+        "NOTICE.txt": "NOTICE",
+        "licenses/date.txt": "licenses/date.txt",
+        "licenses/unicode-cldr.txt": "licenses/unicode-cldr.txt"
+      }
+    },
+    "linux": {
+      "name": "ddsdkcpp-v{version}-linux-x64-clang-libstdc++-shared-release.zip",
+      "sha256": "b12ce3df2523229d9dcb9ac063b4843146c4391917e895eaa88213fa1c760097",
+      "destination": "Plugins/Desktop/SDK/Linux",
+      "strip_prefix": "ddsdkcpp-v{version}-linux-x64-clang-libstdc++-shared-release",
+      "files": {
+        "libddsdkcpp.so": "lib/libddsdkcpp.so",
+        "libddsdkcpp.so.debug": "lib/libddsdkcpp.so.debug",
+        "LICENSE.md": "LICENSE.md",
+        "NOTICE": "NOTICE",
+        "licenses/date.txt": "licenses/date.txt"
+      }
+    },
+    "macos": {
+      "name": "ddsdkcpp-v{version}-macos-universal-clang-libc++-shared-release.zip",
+      "sha256": "7ad6c371882bb7bb50980037bc7d251cadf68cc61a78f7a49cd02595f77ca757",
+      "destination": "Plugins/Desktop/SDK/macOS",
+      "strip_prefix": "ddsdkcpp-v{version}-macos-universal-clang-libc++-shared-release",
+      "files": {
+        "libddsdkcpp.dylib": "lib/libddsdkcpp.dylib",
+        "libddsdkcpp.dylib.dSYM": "lib/libddsdkcpp.dylib.dSYM",
+        "LICENSE.md": "LICENSE.md",
+        "NOTICE": "NOTICE",
+        "licenses/date.txt": "licenses/date.txt"
+      }
+    }
+  }
+}

@@ -10,10 +10,15 @@ using UnityEngine.UIElements;
 
 namespace Datadog.Unity.Editor
 {
-    public class DatadogConfigurationWindow : SettingsProvider
+    internal class DatadogConfigurationWindow : SettingsProvider
     {
+        private static readonly string[] InitializationChoices = { "Enabled", "Disabled" };
+
         private bool _showAdvancedOptions;
         private DatadogConfigurationOptions _options;
+        private SerializedObject _serializedOptions;
+        private SerializedProperty _automaticallyInitialize;
+        private SerializedProperty _configurationScript;
 
         public DatadogConfigurationWindow(string path, SettingsScope scopes, IEnumerable<string> keywords = null)
             : base(path, scopes, keywords)
@@ -30,7 +35,10 @@ namespace Datadog.Unity.Editor
         /// <inheritdoc/>
         public override void OnActivate(string searchContext, VisualElement rootElement)
         {
-            _options = DatadogConfigurationOptionsExtensions.GetOrCreate();
+            _options = DatadogSettingsAssetUtility.GetOrCreate();
+            _serializedOptions = new SerializedObject(_options);
+            _automaticallyInitialize = _serializedOptions.FindProperty(nameof(_options.AutomaticallyInitialize));
+            _configurationScript = _serializedOptions.FindProperty(nameof(_options.ConfigurationScript));
         }
 
         public override void OnGUI(string searchContext)
@@ -41,6 +49,28 @@ namespace Datadog.Unity.Editor
             _options.Enabled = EditorGUILayout.ToggleLeft(
                 new GUIContent("Enable Datadog", DatadogHelpStrings.EnabledTooltip),
                 _options.Enabled);
+            _serializedOptions.Update();
+            _automaticallyInitialize.boolValue = EditorGUILayout.Popup(
+                new GUIContent("Automatically Initialize", "Disable to call DatadogSdk.Initialize after obtaining runtime settings."),
+                _automaticallyInitialize.boolValue ? 0 : 1, InitializationChoices) == 0;
+            EditorGUILayout.BeginHorizontal();
+            EditorGUILayout.PropertyField(_configurationScript,
+                new GUIContent("Configuration Asset", "An optional asset whose Configure method runs before SDK initialization."));
+            bool createConfiguration;
+            using (new EditorGUI.DisabledScope(EditorApplication.isCompiling || EditorApplication.isUpdating ||
+                       DatadogConfigurationScriptCreator.HasPendingCreation))
+            {
+                createConfiguration = GUILayout.Button(
+                    new GUIContent("New", "Create a configuration script and assign its asset."), GUILayout.Width(45));
+            }
+            EditorGUILayout.EndHorizontal();
+            _serializedOptions.ApplyModifiedProperties();
+            if (createConfiguration)
+            {
+                DatadogConfigurationScriptCreator.ShowCreateDialog(_options);
+                GUIUtility.ExitGUI();
+            }
+
             _options.OutputSymbols = EditorGUILayout.ToggleLeft(
                 new GUIContent(
                     "Output Symbol Files",
@@ -113,6 +143,18 @@ namespace Datadog.Unity.Editor
             GUILayout.FlexibleSpace();
             EditorGUILayout.EndHorizontal();
 
+            EditorGUILayout.BeginHorizontal();
+            _options.EnableTimeseries = EditorGUILayout.ToggleLeft(
+                new GUIContent("Enable Timeseries (Experimental)", DatadogHelpStrings.EnableTimeseriesTooltip),
+                _options.EnableTimeseries);
+            EditorGUI.BeginDisabledGroup(!_options.EnableTimeseries);
+            _options.TimeseriesTypes = (TimeseriesTypes)EditorGUILayout.EnumFlagsField(
+                new GUIContent("Collect Types", DatadogHelpStrings.TimeseriesTypesTooltip),
+                _options.TimeseriesTypes);
+            EditorGUI.EndDisabledGroup();
+            GUILayout.FlexibleSpace();
+            EditorGUILayout.EndHorizontal();
+
             GUILayout.Space(12.0f);
 
             GUILayout.Label(new GUIContent("First Party Hosts", DatadogHelpStrings.FirstPartyHostsTooltip), EditorStyles.boldLabel);
@@ -144,8 +186,48 @@ namespace Datadog.Unity.Editor
 
             EditorGUILayout.EndHorizontal();
 
+            GUILayout.Space(12.0f);
+
+            _options.TrackResourceHeaders = (TrackResourceHeadersMode)EditorGUILayout.EnumPopup(
+                new GUIContent("Track Resource Headers", DatadogHelpStrings.TrackResourceHeadersTooltip),
+                _options.TrackResourceHeaders);
+            if (_options.TrackResourceHeaders == TrackResourceHeadersMode.Custom)
+            {
+                _options.IncludeDefaultHeaders = EditorGUILayout.Toggle(
+                    new GUIContent("Include Default Headers", DatadogHelpStrings.IncludeDefaultHeadersTooltip),
+                    _options.IncludeDefaultHeaders);
+                GUILayout.Label(new GUIContent("Custom Resource Headers", DatadogHelpStrings.CustomResourceHeadersTooltip), EditorStyles.boldLabel);
+                int headerToRemove = -1;
+                for (int i = 0; i < _options.CustomResourceHeaders.Count; ++i)
+                {
+                    EditorGUILayout.BeginHorizontal();
+                    _options.CustomResourceHeaders[i] = EditorGUILayout.TextField(_options.CustomResourceHeaders[i]);
+                    if (GUILayout.Button("X", GUILayout.ExpandWidth(false)))
+                    {
+                        headerToRemove = i;
+                    }
+
+                    EditorGUILayout.EndHorizontal();
+                }
+
+                if (headerToRemove >= 0)
+                {
+                    _options.CustomResourceHeaders.RemoveAt(headerToRemove);
+                }
+
+                EditorGUILayout.BeginHorizontal();
+                if (GUILayout.Button("Add Header", GUILayout.ExpandWidth(false)))
+                {
+                    _options.CustomResourceHeaders.Add(string.Empty);
+                }
+
+                EditorGUILayout.EndHorizontal();
+            }
+
+            EditorGUI.EndDisabledGroup();
+
             EditorGUILayout.Space();
-            _showAdvancedOptions = EditorGUILayout.BeginFoldoutHeaderGroup(_showAdvancedOptions, "Advanced RUM Options");
+            _showAdvancedOptions = EditorGUILayout.BeginFoldoutHeaderGroup(_showAdvancedOptions, "Advanced Options");
             if (_showAdvancedOptions)
             {
                 _options.CustomEndpoint = EditorGUILayout.TextField(
@@ -158,8 +240,6 @@ namespace Datadog.Unity.Editor
             }
 
             EditorGUILayout.EndFoldoutHeaderGroup();
-
-            EditorGUI.EndDisabledGroup();
         }
 
         public override void OnDeactivate()

@@ -39,6 +39,9 @@ namespace Datadog.Unity.Rum
         Put,
         Delete,
         Patch,
+        Connect,
+        Options,
+        Trace,
     }
 
     /// <summary>
@@ -64,7 +67,7 @@ namespace Datadog.Unity.Rum
     /// </summary>
     public enum RumUserActionType
     {
-        /// <summary>The user tapped (or clicked) the screen.</summary>
+        /// <summary>The user tapped the screen.</summary>
         Tap,
 
         /// <summary>The user scrolled the screen.</summary>
@@ -75,6 +78,9 @@ namespace Datadog.Unity.Rum
 
         /// <summary>A custom user action.</summary>
         Custom,
+
+        /// <summary>The user clicked the screen.</summary>
+        Click,
     }
 
     /// <summary>
@@ -87,6 +93,9 @@ namespace Datadog.Unity.Rum
         /// user. This view will show as <c>name</c> in the RUM explorer, and defaults to
         /// <c>key</c> if it is not provided.
         /// </summary>
+        /// <remarks>
+        /// Must be called from Unity's main thread.
+        /// </remarks>
         /// <param name="key">The identifying key of this view.</param>
         /// <param name="name">The name of this view. Defaults to <c>key</c>.</param>
         /// <param name="attributes">Any extra attributes to associate with this view.</param>
@@ -95,6 +104,9 @@ namespace Datadog.Unity.Rum
         /// <summary>
         /// Notifies that the View identified by [key] stops being presented to the user.
         /// </summary>
+        /// <remarks>
+        /// Must be called from Unity's main thread.
+        /// </remarks>
         /// <param name="key">The identifying key of the view to stop. Must match the value sent to <see cref="IDdRum.StartView"/>.</param>
         /// <param name="attributes">Any extra attributes to associate with this view.</param>
         public void StopView(string key, Dictionary<string, object> attributes = null);
@@ -165,23 +177,26 @@ namespace Datadog.Unity.Rum
         public void StopResource(string key, RumResourceType kind, int? statusCode = null, long? size = null,
             Dictionary<string, object> attributes = null);
 
+        /// <summary>
+        /// Records that the resource identified by <c>key</c> failed to load.
+        /// </summary>
+        /// <remarks>
+        /// WebGL emits a resource event and a network error event. Android, iOS, and desktop emit only the network error event.
+        /// </remarks>
+        /// <param name="key">The key identifying the resource.</param>
+        /// <param name="errorType">The type of error that occurred.</param>
+        /// <param name="errorMessage">The error message.</param>
+        /// <param name="attributes">Any extra attributes to attach to the resource.</param>
         public void StopResourceWithError(string key, string errorType, string errorMessage,
             Dictionary<string, object> attributes = null);
-
-        /// <summary>
-        /// Notifies that the Resource identified by <c>key</c> stopped being loaded with an
-        /// Exception.
-        /// </summary>
-        /// <param name="key">The key identifying the resource to be stopped.</param>
-        /// <param name="error">The exception that occurred when loading the resource.</param>
-        /// <param name="attributes">Any attributes to attach to this resource.</param>
-        [Obsolete("StopResource with Exception argument is deprecated; please use StopResourceWithError.")]
-        public void StopResource(string key, Exception error, Dictionary<string, object> attributes = null);
 
         /// <summary>
         /// Records that the Resource identified by <c>key</c> has stopped with an error;
         /// i.e. the HTTP request failed to complete due to an error.
         /// </summary>
+        /// <remarks>
+        /// WebGL emits a resource event and a network error event. Android, iOS, and desktop emit only the network error event.
+        /// </remarks>
         /// <param name="key">The key identifying the resource.</param>
         /// <param name="error">The exception that occurred when loading the resource.</param>
         /// <param name="attributes">Any extra attributes to attach to the resource.</param>
@@ -222,7 +237,7 @@ namespace Datadog.Unity.Rum
     /// Extends IDdRum to include internal-only methods used at the platform abstraction layer. These methods are not
     /// callable from Unity project code.
     /// </summary>
-    public interface IDdRumInternal : IDdRum
+    internal interface IDdRumInternal : IDdRum
     {
         /// <summary>
         /// Provides a sample of elapsed frame time to the underlying platform SDK, to be used in place of refresh rate
@@ -271,10 +286,6 @@ namespace Datadog.Unity.Rum
         }
 
         public void StopResourceWithError(string key, string errorType, string errorMessage, Dictionary<string, object> attributes = null)
-        {
-        }
-
-        public void StopResource(string key, Exception error, Dictionary<string, object> attributes = null)
         {
         }
 

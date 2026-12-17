@@ -22,31 +22,45 @@ namespace Datadog.Unity.Rum
     /// </summary>
     public class ResourceTrackingHelper
     {
-        private readonly DatadogConfigurationOptions _options;
-        private readonly RateBasedSampler _traceSampler;
+        private readonly float _sessionSampleRate;
+        private readonly float _traceSampleRate;
+        private readonly IRumContextProvider _contextProvider;
         private readonly List<FirstPartyHost> _firstPartyHosts;
         private readonly TraceContextInjection _traceContextInjection;
+        private readonly ResourceHeaderFilter _headerFilter;
 
-        internal ResourceTrackingHelper(DatadogConfigurationOptions options)
+        internal ResourceTrackingHelper(DatadogConfigurationOptions options, IRumContextProvider contextProvider = null)
         {
-            _options = options;
-            _traceSampler = new RateBasedSampler(options.TraceSampleRate / 100.0f);
+            _sessionSampleRate = DeterministicSampler.NormalizeRate(options.SessionSampleRate);
+            _traceSampleRate = DeterministicSampler.NormalizeRate(options.TraceSampleRate);
+            _contextProvider = contextProvider ?? NoOpRumContextProvider.Instance;
             _firstPartyHosts = options.FirstPartyHosts
                 .Select(x => new FirstPartyHost(x.Host, x.TracingHeaderType))
                 .ToList();
             _traceContextInjection = options.TraceContextInjection;
+            _headerFilter = new ResourceHeaderFilter(options.TrackResourceHeaders, options.CustomResourceHeaders, options.IncludeDefaultHeaders);
         }
 
         /// <summary>
+        /// Gets the filter that selects which request and response headers are captured on resources.
+        /// </summary>
+        internal ResourceHeaderFilter HeaderFilter => _headerFilter;
+
+        /// <summary>
         /// Generates a new <see cref="TraceContext"/> for an outgoing HTTP request.
+        /// Sampling uses the latest published RUM session identity and the combined session
+        /// and trace rates, so requests in that session share a sampling decision. Without
+        /// a session snapshot, sampling uses the request's trace ID and configured trace rate.
         /// </summary>
         public TraceContext GenerateTraceContext()
         {
-            return new TraceContext(
-                TracingUuid.Create128Bit(),
-                TracingUuid.Create63Bit(),
-                null,
-                _traceSampler.Sample());
+            var traceId = TracingUuid.Create128Bit();
+            var spanId = TracingUuid.Create63Bit();
+            var session = _contextProvider.Current;
+            var sampler = session != null
+                ? new DeterministicSampler(session.SamplingSeed, _sessionSampleRate).CombineWith(_traceSampleRate)
+                : new DeterministicSampler(traceId.Low, _traceSampleRate);
+            return new TraceContext(traceId, spanId, sampler.Sample(), sampler.RulePsr);
         }
 
         /// <summary>
@@ -56,7 +70,7 @@ namespace Datadog.Unity.Rum
         public Dictionary<string, object> GenerateDatadogAttributes(TraceContext traceContext)
         {
             var attributes = new Dictionary<string, object>();
-            attributes[DatadogAttributeKeys.RulePsr] = _options.TraceSampleRate / 100.0f;
+            attributes[DatadogAttributeKeys.RulePsr] = traceContext.rulePsr ?? _traceSampleRate / 100.0f;
             if (traceContext.sampled)
             {
                 attributes[DatadogAttributeKeys.TraceId] = traceContext.traceId.ToString(TraceIdRepresentation.Hex32Chars);
@@ -98,7 +112,7 @@ namespace Datadog.Unity.Rum
             return headers;
         }
 
-        public static class DatadogAttributeKeys
+        internal static class DatadogAttributeKeys
         {
             public const string TraceId = "_dd.trace_id";
             public const string SpanId = "_dd.span_id";

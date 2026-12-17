@@ -1,0 +1,480 @@
+// swift-interface-format-version: 1.0
+// swift-compiler-version: Apple Swift version 6.2 effective-5.10 (swiftlang-6.2.0.19.9 clang-1700.3.19.1)
+// swift-module-flags: -target arm64-apple-ios15.0-simulator -enable-objc-interop -enable-library-evolution -swift-version 5 -enforce-exclusivity=checked -O -enable-experimental-feature DebugDescriptionMacro -enable-bare-slash-regex -module-name DatadogRUM
+// swift-module-flags-ignorable: -no-verify-emitted-module-interface -formal-cxx-interoperability-mode=off -interface-compiler-version 6.2
+import DatadogInternal
+@_exported import DatadogInternal/*.CACurrentMediaTimeProvider*/
+@_exported import DatadogInternal/*.MediaTimeProvider*/
+@_exported import DatadogInternal/*.ProfilingOptions*/
+@_exported import DatadogInternal/*.RUMActionEvent*/
+@_exported import DatadogInternal/*.RUMErrorEvent*/
+@_exported import DatadogInternal/*.RUMLongTaskEvent*/
+@_exported import DatadogInternal/*.RUMMethod*/
+@_exported import DatadogInternal/*.RUMResourceEvent*/
+@_exported import DatadogInternal/*.RUMViewEvent*/
+@_exported import DatadogInternal/*.TraceContextInjection*/
+@_exported import DatadogInternal/*.TracingHeaderType*/
+@_exported import DatadogInternal/*.URLSessionInstrumentation*/
+@_exported import DatadogRUM
+import Foundation
+import QuartzCore
+import Swift
+import SwiftUI
+import UIKit
+import _Concurrency
+import _StringProcessing
+import _SwiftConcurrencyShims
+extension SwiftUICore.View {
+  @_Concurrency.MainActor @preconcurrency public func trackRUMView(name: Swift.String, attributes: [DatadogInternal.AttributeKey : any Swift.Encodable] = [:], in core: any DatadogInternal.DatadogCoreProtocol = CoreRegistry.default) -> some SwiftUICore.View
+  
+}
+public enum PerformanceMetric {
+  case flutterBuildTime
+  case flutterRasterTime
+  case jsFrameTimeSeconds
+  public static func == (a: DatadogRUM.PerformanceMetric, b: DatadogRUM.PerformanceMetric) -> Swift.Bool
+  public func hash(into hasher: inout Swift.Hasher)
+  public var hashValue: Swift.Int {
+    get
+  }
+}
+extension DatadogRUM.RUM {
+  public typealias ViewEventMapper = (DatadogInternal.RUMViewEvent) -> DatadogInternal.RUMViewEvent
+  public typealias ResourceEventMapper = (DatadogInternal.RUMResourceEvent) -> DatadogInternal.RUMResourceEvent?
+  public typealias ErrorEventMapper = (DatadogInternal.RUMErrorEvent) -> DatadogInternal.RUMErrorEvent?
+  public typealias ActionEventMapper = (DatadogInternal.RUMActionEvent) -> DatadogInternal.RUMActionEvent?
+  public typealias LongTaskEventMapper = (DatadogInternal.RUMLongTaskEvent) -> DatadogInternal.RUMLongTaskEvent?
+  public typealias SessionListener = @Sendable (Swift.String, Swift.Bool) -> Swift.Void
+  public typealias ResourceAttributesProvider = (Foundation.URLRequest, Foundation.URLResponse?, Foundation.Data?, (any Swift.Error)?) -> [DatadogInternal.AttributeKey : any Swift.Encodable]?
+  public struct Configuration {
+    public let applicationID: Swift.String
+    public var sessionSampleRate: Swift.Float
+    public var uiKitViewsPredicate: (any DatadogRUM.UIKitRUMViewsPredicate)?
+    public var uiKitActionsPredicate: (any DatadogRUM.UITouchRUMActionsPredicate)?
+    @available(*, message: "This API is experimental and may change in future releases")
+    public var swiftUIViewsPredicate: (any DatadogRUM.SwiftUIRUMViewsPredicate)?
+    @available(*, message: "This API is experimental and may change in future releases")
+    @available(*, message: "This API has different behavior on iOS 18 vs iOS 17 and below - component detection is more precise on iOS 18+")
+    public var swiftUIActionsPredicate: (any DatadogRUM.SwiftUIRUMActionsPredicate)?
+    public var urlSessionTracking: DatadogRUM.RUM.Configuration.URLSessionTracking?
+    public var trackFrustrations: Swift.Bool
+    public var trackBackgroundEvents: Swift.Bool
+    public var trackWatchdogTerminations: Swift.Bool
+    public var longTaskThreshold: Foundation.TimeInterval?
+    public var appHangThreshold: Foundation.TimeInterval?
+    public var vitalsUpdateFrequency: DatadogRUM.RUM.Configuration.VitalsFrequency?
+    public var networkSettledResourcePredicate: any DatadogRUM.NetworkSettledResourcePredicate
+    public var nextViewActionPredicate: (any DatadogRUM.NextViewActionPredicate)?
+    public var viewEventMapper: DatadogRUM.RUM.ViewEventMapper?
+    public var resourceEventMapper: DatadogRUM.RUM.ResourceEventMapper?
+    public var actionEventMapper: DatadogRUM.RUM.ActionEventMapper?
+    public var errorEventMapper: DatadogRUM.RUM.ErrorEventMapper?
+    public var longTaskEventMapper: DatadogRUM.RUM.LongTaskEventMapper?
+    public var onSessionStart: DatadogRUM.RUM.SessionListener?
+    public var customEndpoint: Foundation.URL?
+    public var trackAnonymousUser: Swift.Bool
+    public var trackMemoryWarnings: Swift.Bool
+    public var trackSlowFrames: Swift.Bool
+    public var telemetrySampleRate: DatadogInternal.SampleRate
+    public var collectAccessibility: Swift.Bool
+    public var featureFlags: DatadogRUM.RUM.Configuration.FeatureFlags
+    public struct URLSessionTracking {
+      public var firstPartyHostsTracing: DatadogRUM.RUM.Configuration.URLSessionTracking.FirstPartyHostsTracing?
+      public var resourceAttributesProvider: DatadogRUM.RUM.ResourceAttributesProvider?
+      public var trackResourceHeaders: DatadogRUM.RUM.Configuration.URLSessionTracking.TrackResourceHeaders
+      public var disallowList: [Swift.String]
+    }
+    public enum VitalsFrequency : Swift.String {
+      case frequent
+      case average
+      case rare
+      #if compiler(>=5.3) && $NonescapableTypes
+      public init?(rawValue: Swift.String)
+      #endif
+      public typealias RawValue = Swift.String
+      public var rawValue: Swift.String {
+        get
+      }
+    }
+  }
+}
+extension DatadogRUM.RUM.Configuration.URLSessionTracking {
+  public enum FirstPartyHostsTracing {
+    case trace(hosts: Swift.Set<Swift.String>, sampleRate: Swift.Float = .maxSampleRate, traceControlInjection: DatadogInternal.TraceContextInjection = .sampled)
+    case traceWithHeaders(hostsWithHeaders: [Swift.String : Swift.Set<DatadogInternal.TracingHeaderType>], sampleRate: Swift.Float = .maxSampleRate, traceControlInjection: DatadogInternal.TraceContextInjection = .sampled)
+  }
+  public enum TrackResourceHeaders {
+    case disabled
+    case defaults
+    case custom([DatadogRUM.RUM.Configuration.URLSessionTracking.HeaderCaptureRule])
+  }
+  public enum HeaderCaptureRule {
+    case defaults
+    case matchHeaders([Swift.String])
+  }
+  #if compiler(>=5.3) && $NonescapableTypes
+  public init(firstPartyHostsTracing: DatadogRUM.RUM.Configuration.URLSessionTracking.FirstPartyHostsTracing? = nil, resourceAttributesProvider: DatadogRUM.RUM.ResourceAttributesProvider? = nil, trackResourceHeaders: DatadogRUM.RUM.Configuration.URLSessionTracking.TrackResourceHeaders = .disabled, disallowList: [Swift.String] = [])
+  #endif
+}
+extension DatadogRUM.RUM.Configuration {
+  #if compiler(>=5.3) && $NonescapableTypes
+  public init(applicationID: Swift.String, sessionSampleRate: DatadogInternal.SampleRate = .maxSampleRate, uiKitViewsPredicate: (any DatadogRUM.UIKitRUMViewsPredicate)? = nil, uiKitActionsPredicate: (any DatadogRUM.UITouchRUMActionsPredicate)? = nil, swiftUIViewsPredicate: (any DatadogRUM.SwiftUIRUMViewsPredicate)? = nil, swiftUIActionsPredicate: (any DatadogRUM.SwiftUIRUMActionsPredicate)? = nil, urlSessionTracking: DatadogRUM.RUM.Configuration.URLSessionTracking? = nil, trackFrustrations: Swift.Bool = true, trackBackgroundEvents: Swift.Bool = false, longTaskThreshold: Foundation.TimeInterval? = 0.1, appHangThreshold: Foundation.TimeInterval? = nil, trackWatchdogTerminations: Swift.Bool = false, vitalsUpdateFrequency: DatadogRUM.RUM.Configuration.VitalsFrequency? = .average, networkSettledResourcePredicate: any DatadogRUM.NetworkSettledResourcePredicate = TimeBasedTNSResourcePredicate(), nextViewActionPredicate: (any DatadogRUM.NextViewActionPredicate)? = TimeBasedINVActionPredicate(), viewEventMapper: DatadogRUM.RUM.ViewEventMapper? = nil, resourceEventMapper: DatadogRUM.RUM.ResourceEventMapper? = nil, actionEventMapper: DatadogRUM.RUM.ActionEventMapper? = nil, errorEventMapper: DatadogRUM.RUM.ErrorEventMapper? = nil, longTaskEventMapper: DatadogRUM.RUM.LongTaskEventMapper? = nil, onSessionStart: DatadogRUM.RUM.SessionListener? = nil, customEndpoint: Foundation.URL? = nil, trackAnonymousUser: Swift.Bool = true, trackMemoryWarnings: Swift.Bool = true, trackSlowFrames: Swift.Bool = true, telemetrySampleRate: DatadogInternal.SampleRate = 20, collectAccessibility: Swift.Bool = false, featureFlags: DatadogRUM.RUM.Configuration.FeatureFlags = .defaults)
+  #endif
+}
+extension DatadogRUM.RUM.Configuration : DatadogInternal.InternalExtended {
+  public typealias ExtendedType = DatadogRUM.RUM.Configuration
+}
+extension DatadogInternal.InternalExtension where ExtendedType == DatadogRUM.RUM.Configuration {
+  public var configurationTelemetrySampleRate: Swift.Float {
+    get
+    set
+  }
+  public var reportsAppDisplayInitializedManually: Swift.Bool {
+    get
+    set
+  }
+}
+extension DatadogRUM.RUM.Configuration {
+  public typealias FeatureFlags = [DatadogRUM.RUM.Configuration.FeatureFlag : Swift.Bool]
+  public enum FeatureFlag : Swift.String {
+    case none
+    case trackScrollAndSwipeActions
+    case viewUpdates
+    #if compiler(>=5.3) && $NonescapableTypes
+    public init?(rawValue: Swift.String)
+    #endif
+    public typealias RawValue = Swift.String
+    public var rawValue: Swift.String {
+      get
+    }
+  }
+}
+extension Swift.Dictionary where Key == DatadogRUM.RUM.Configuration.FeatureFlag, Value == Swift.Bool {
+  public static var defaults: Swift.Dictionary<DatadogRUM.RUM.Configuration.FeatureFlag, Swift.Bool> {
+    get
+  }
+  public subscript(flag: Key) -> Swift.Bool {
+    get
+  }
+}
+public struct RUMView {
+  public var name: Swift.String
+  public var path: Swift.String?
+  public var attributes: [DatadogInternal.AttributeKey : any Swift.Encodable]
+  public var isUntrackedModal: Swift.Bool
+  public init(name: Swift.String, attributes: [DatadogInternal.AttributeKey : any Swift.Encodable] = [:], isUntrackedModal: Swift.Bool = false)
+}
+extension DatadogRUM.RUMMonitorProtocol {
+  #if compiler(>=5.3) && $NonescapableTypes
+  public func startView(viewController: UIKit.UIViewController, name: Swift.String? = nil, attributes: [DatadogInternal.AttributeKey : any Swift.Encodable] = [:])
+  #endif
+  public func stopView(viewController: UIKit.UIViewController, attributes: [DatadogInternal.AttributeKey : any Swift.Encodable] = [:])
+  #if compiler(>=5.3) && $NonescapableTypes
+  public func startView(key: Swift.String, name: Swift.String? = nil, attributes: [DatadogInternal.AttributeKey : any Swift.Encodable] = [:])
+  #endif
+  public func stopView(key: Swift.String, attributes: [DatadogInternal.AttributeKey : any Swift.Encodable] = [:])
+  #if compiler(>=5.3) && $NonescapableTypes
+  public func addError(message: Swift.String, type: Swift.String? = nil, stack: Swift.String? = nil, source: DatadogRUM.RUMErrorSource = .custom, attributes: [DatadogInternal.AttributeKey : any Swift.Encodable] = [:], file: Swift.StaticString? = #fileID, line: Swift.UInt? = #line)
+  #endif
+  public func addError(error: any Swift.Error, source: DatadogRUM.RUMErrorSource = .custom, attributes: [DatadogInternal.AttributeKey : any Swift.Encodable] = [:])
+  public func startResource(resourceKey: Swift.String, request: Foundation.URLRequest, attributes: [DatadogInternal.AttributeKey : any Swift.Encodable] = [:])
+  public func startResource(resourceKey: Swift.String, url: Foundation.URL, attributes: [DatadogInternal.AttributeKey : any Swift.Encodable] = [:])
+  public func startResource(resourceKey: Swift.String, httpMethod: DatadogInternal.RUMMethod, urlString: Swift.String, attributes: [DatadogInternal.AttributeKey : any Swift.Encodable] = [:])
+  public func addResourceMetrics(resourceKey: Swift.String, metrics: Foundation.URLSessionTaskMetrics, attributes: [DatadogInternal.AttributeKey : any Swift.Encodable] = [:])
+  #if compiler(>=5.3) && $NonescapableTypes
+  public func stopResource(resourceKey: Swift.String, response: Foundation.URLResponse, size: Swift.Int64? = nil, attributes: [DatadogInternal.AttributeKey : any Swift.Encodable] = [:])
+  #endif
+  #if compiler(>=5.3) && $NonescapableTypes
+  public func stopResource(resourceKey: Swift.String, statusCode: Swift.Int? = nil, kind: DatadogRUM.RUMResourceType, size: Swift.Int64? = nil, attributes: [DatadogInternal.AttributeKey : any Swift.Encodable] = [:])
+  #endif
+  #if compiler(>=5.3) && $NonescapableTypes
+  public func stopResourceWithError(resourceKey: Swift.String, error: any Swift.Error, response: Foundation.URLResponse? = nil, attributes: [DatadogInternal.AttributeKey : any Swift.Encodable] = [:])
+  #endif
+  #if compiler(>=5.3) && $NonescapableTypes
+  public func stopResourceWithError(resourceKey: Swift.String, message: Swift.String, type: Swift.String? = nil, response: Foundation.URLResponse? = nil, attributes: [DatadogInternal.AttributeKey : any Swift.Encodable] = [:])
+  #endif
+  #if compiler(>=5.3) && $NonescapableTypes
+  public func stopResourceWithError(resourceKey: Swift.String, message: Swift.String, type: Swift.String?, stack: Swift.String?, response: Foundation.URLResponse?, attributes: [DatadogInternal.AttributeKey : any Swift.Encodable])
+  #endif
+  public func addAction(type: DatadogRUM.RUMActionType, name: Swift.String, attributes: [DatadogInternal.AttributeKey : any Swift.Encodable] = [:])
+  public func startAction(type: DatadogRUM.RUMActionType, name: Swift.String, attributes: [DatadogInternal.AttributeKey : any Swift.Encodable] = [:])
+  #if compiler(>=5.3) && $NonescapableTypes
+  public func stopAction(type: DatadogRUM.RUMActionType, name: Swift.String? = nil, attributes: [DatadogInternal.AttributeKey : any Swift.Encodable] = [:])
+  #endif
+  #if compiler(>=5.3) && $NonescapableTypes
+  @available(*, message: "This API is in preview and may change in future releases")
+  public func startOperation(name: Swift.String, operationKey: Swift.String? = nil, attributes: [DatadogInternal.AttributeKey : any Swift.Encodable] = [:], options: (any DatadogInternal.OperationOptions)? = nil)
+  #endif
+  #if compiler(>=5.3) && $NonescapableTypes
+  @available(*, deprecated, renamed: "startOperation(name:operationKey:attributes:options:)", message: "Use startOperation(name:operationKey:attributes:options:) instead.")
+  public func startFeatureOperation(name: Swift.String, operationKey: Swift.String? = nil, attributes: [DatadogInternal.AttributeKey : any Swift.Encodable] = [:])
+  #endif
+  #if compiler(>=5.3) && $NonescapableTypes
+  @available(*, message: "This API is in preview and may change in future releases")
+  public func succeedOperation(name: Swift.String, operationKey: Swift.String? = nil, attributes: [DatadogInternal.AttributeKey : any Swift.Encodable] = [:])
+  #endif
+  #if compiler(>=5.3) && $NonescapableTypes
+  @available(*, deprecated, renamed: "succeedOperation(name:operationKey:attributes:)", message: "Use succeedOperation(name:operationKey:attributes:) instead.")
+  public func succeedFeatureOperation(name: Swift.String, operationKey: Swift.String? = nil, attributes: [DatadogInternal.AttributeKey : any Swift.Encodable] = [:])
+  #endif
+  #if compiler(>=5.3) && $NonescapableTypes
+  @available(*, message: "This API is in preview and may change in future releases")
+  public func failOperation(name: Swift.String, operationKey: Swift.String? = nil, reason: DatadogRUM.RUMFeatureOperationFailureReason, attributes: [DatadogInternal.AttributeKey : any Swift.Encodable] = [:])
+  #endif
+  #if compiler(>=5.3) && $NonescapableTypes
+  @available(*, deprecated, renamed: "failOperation(name:operationKey:reason:attributes:)", message: "Use failOperation(name:operationKey:reason:attributes:) instead.")
+  public func failFeatureOperation(name: Swift.String, operationKey: Swift.String? = nil, reason: DatadogRUM.RUMFeatureOperationFailureReason, attributes: [DatadogInternal.AttributeKey : any Swift.Encodable] = [:])
+  #endif
+}
+@_hasMissingDesignatedInitializers public class RUMMonitor {
+  public static func shared(in core: any DatadogInternal.DatadogCoreProtocol = CoreRegistry.default) -> any DatadogRUM.RUMMonitorProtocol
+  @objc deinit
+}
+extension DatadogRUM.RUM : DatadogInternal.InternalExtended {
+  public typealias ExtendedType = DatadogRUM.RUM
+}
+extension DatadogInternal.InternalExtension where ExtendedType == DatadogRUM.RUM {
+  public static func isEnabled(in core: any DatadogInternal.DatadogCoreProtocol = CoreRegistry.default) -> Swift.Bool
+  public static func enableURLSessionTracking(with configuration: DatadogRUM.RUM.Configuration.URLSessionTracking, in core: any DatadogInternal.DatadogCoreProtocol = CoreRegistry.default) throws
+}
+public enum RUM {
+  public static func enable(with configuration: DatadogRUM.RUM.Configuration, in core: any DatadogInternal.DatadogCoreProtocol = CoreRegistry.default)
+}
+extension DatadogRUM.RUM {
+  public struct Attributes {
+    public static let errorFingerprint: Swift.String
+  }
+}
+public struct RUMAction {
+  public var name: Swift.String
+  public var attributes: [DatadogInternal.AttributeKey : any Swift.Encodable]
+  public init(name: Swift.String, attributes: [DatadogInternal.AttributeKey : any Swift.Encodable] = [:])
+}
+extension SwiftUICore.View {
+  @_Concurrency.MainActor @preconcurrency public func trackRUMTapAction(name: Swift.String, attributes: [Swift.String : any Swift.Encodable] = [:], count: Swift.Int = 1, in core: any DatadogInternal.DatadogCoreProtocol = CoreRegistry.default) -> some SwiftUICore.View
+  
+}
+public protocol SwiftUIRUMViewsPredicate {
+  #if compiler(>=5.3) && $NonescapableTypes
+  func rumView(for extractedViewName: Swift.String) -> DatadogRUM.RUMView?
+  #endif
+}
+public struct DefaultSwiftUIRUMViewsPredicate : DatadogRUM.SwiftUIRUMViewsPredicate {
+  public init()
+  #if compiler(>=5.3) && $NonescapableTypes
+  public func rumView(for extractedViewName: Swift.String) -> DatadogRUM.RUMView?
+  #endif
+}
+public typealias RUMResourceType = DatadogInternal.RUMResourceEvent.Resource.ResourceType
+public typealias RUMFeatureOperationFailureReason = DatadogInternal.RUMVitalOperationStepEvent.Vital.FailureReason
+public enum RUMActionType {
+  case tap
+  case click
+  case scroll
+  case swipe
+  case custom
+  public static func == (a: DatadogRUM.RUMActionType, b: DatadogRUM.RUMActionType) -> Swift.Bool
+  public func hash(into hasher: inout Swift.Hasher)
+  public var hashValue: Swift.Int {
+    get
+  }
+}
+public enum RUMErrorSource {
+  case source
+  case network
+  case webview
+  case console
+  case logger
+  case custom
+  public static func == (a: DatadogRUM.RUMErrorSource, b: DatadogRUM.RUMErrorSource) -> Swift.Bool
+  public func hash(into hasher: inout Swift.Hasher)
+  public var hashValue: Swift.Int {
+    get
+  }
+}
+public protocol RUMMonitorProtocol : DatadogRUM.RUMMonitorViewProtocol {
+  func addAttribute(forKey key: DatadogInternal.AttributeKey, value: any Swift.Encodable)
+  func addAttributes(_ attributes: [DatadogInternal.AttributeKey : any Swift.Encodable])
+  func removeAttribute(forKey key: DatadogInternal.AttributeKey)
+  func removeAttributes(forKeys keys: [DatadogInternal.AttributeKey])
+  #if compiler(>=5.3) && $NonescapableTypes
+  func currentSessionID(completion: @escaping (Swift.String?) -> Swift.Void)
+  #endif
+  func stopSession()
+  func reportAppFullyDisplayed()
+  #if compiler(>=5.3) && $NonescapableTypes
+  func addError(message: Swift.String, type: Swift.String?, stack: Swift.String?, source: DatadogRUM.RUMErrorSource, attributes: [DatadogInternal.AttributeKey : any Swift.Encodable], file: Swift.StaticString?, line: Swift.UInt?)
+  #endif
+  func addError(error: any Swift.Error, source: DatadogRUM.RUMErrorSource, attributes: [DatadogInternal.AttributeKey : any Swift.Encodable])
+  func startResource(resourceKey: Swift.String, request: Foundation.URLRequest, attributes: [DatadogInternal.AttributeKey : any Swift.Encodable])
+  func startResource(resourceKey: Swift.String, url: Foundation.URL, attributes: [DatadogInternal.AttributeKey : any Swift.Encodable])
+  func startResource(resourceKey: Swift.String, httpMethod: DatadogInternal.RUMMethod, urlString: Swift.String, attributes: [DatadogInternal.AttributeKey : any Swift.Encodable])
+  func addResourceMetrics(resourceKey: Swift.String, metrics: Foundation.URLSessionTaskMetrics, attributes: [DatadogInternal.AttributeKey : any Swift.Encodable])
+  #if compiler(>=5.3) && $NonescapableTypes
+  func stopResource(resourceKey: Swift.String, response: Foundation.URLResponse, size: Swift.Int64?, attributes: [DatadogInternal.AttributeKey : any Swift.Encodable])
+  #endif
+  #if compiler(>=5.3) && $NonescapableTypes
+  func stopResource(resourceKey: Swift.String, statusCode: Swift.Int?, kind: DatadogRUM.RUMResourceType, size: Swift.Int64?, attributes: [DatadogInternal.AttributeKey : any Swift.Encodable])
+  #endif
+  #if compiler(>=5.3) && $NonescapableTypes
+  func stopResourceWithError(resourceKey: Swift.String, error: any Swift.Error, response: Foundation.URLResponse?, attributes: [DatadogInternal.AttributeKey : any Swift.Encodable])
+  #endif
+  #if compiler(>=5.3) && $NonescapableTypes
+  func stopResourceWithError(resourceKey: Swift.String, message: Swift.String, type: Swift.String?, response: Foundation.URLResponse?, attributes: [DatadogInternal.AttributeKey : any Swift.Encodable])
+  #endif
+  #if compiler(>=5.3) && $NonescapableTypes
+  func stopResourceWithError(resourceKey: Swift.String, message: Swift.String, type: Swift.String?, stack: Swift.String?, response: Foundation.URLResponse?, attributes: [DatadogInternal.AttributeKey : any Swift.Encodable])
+  #endif
+  func addAction(type: DatadogRUM.RUMActionType, name: Swift.String, attributes: [DatadogInternal.AttributeKey : any Swift.Encodable])
+  func startAction(type: DatadogRUM.RUMActionType, name: Swift.String, attributes: [DatadogInternal.AttributeKey : any Swift.Encodable])
+  #if compiler(>=5.3) && $NonescapableTypes
+  func stopAction(type: DatadogRUM.RUMActionType, name: Swift.String?, attributes: [DatadogInternal.AttributeKey : any Swift.Encodable])
+  #endif
+  func addFeatureFlagEvaluation(name: Swift.String, value: any Swift.Encodable)
+  #if compiler(>=5.3) && $NonescapableTypes
+  @available(*, message: "This API is in preview and may change in future releases")
+  func startOperation(name: Swift.String, operationKey: Swift.String?, attributes: [DatadogInternal.AttributeKey : any Swift.Encodable], options: (any DatadogInternal.OperationOptions)?)
+  #endif
+  #if compiler(>=5.3) && $NonescapableTypes
+  @available(*, deprecated, renamed: "startOperation(name:operationKey:attributes:options:)", message: "Use startOperation(name:operationKey:attributes:options:) instead.")
+  func startFeatureOperation(name: Swift.String, operationKey: Swift.String?, attributes: [DatadogInternal.AttributeKey : any Swift.Encodable])
+  #endif
+  #if compiler(>=5.3) && $NonescapableTypes
+  @available(*, message: "This API is in preview and may change in future releases")
+  func succeedOperation(name: Swift.String, operationKey: Swift.String?, attributes: [DatadogInternal.AttributeKey : any Swift.Encodable])
+  #endif
+  #if compiler(>=5.3) && $NonescapableTypes
+  @available(*, deprecated, renamed: "succeedOperation(name:operationKey:attributes:)", message: "Use succeedOperation(name:operationKey:attributes:) instead.")
+  func succeedFeatureOperation(name: Swift.String, operationKey: Swift.String?, attributes: [DatadogInternal.AttributeKey : any Swift.Encodable])
+  #endif
+  #if compiler(>=5.3) && $NonescapableTypes
+  @available(*, message: "This API is in preview and may change in future releases")
+  func failOperation(name: Swift.String, operationKey: Swift.String?, reason: DatadogRUM.RUMFeatureOperationFailureReason, attributes: [DatadogInternal.AttributeKey : any Swift.Encodable])
+  #endif
+  #if compiler(>=5.3) && $NonescapableTypes
+  @available(*, deprecated, renamed: "failOperation(name:operationKey:reason:attributes:)", message: "Use failOperation(name:operationKey:reason:attributes:) instead.")
+  func failFeatureOperation(name: Swift.String, operationKey: Swift.String?, reason: DatadogRUM.RUMFeatureOperationFailureReason, attributes: [DatadogInternal.AttributeKey : any Swift.Encodable])
+  #endif
+  var debug: Swift.Bool { get set }
+}
+public protocol RUMMonitorViewProtocol : AnyObject {
+  func addViewAttribute(forKey key: DatadogInternal.AttributeKey, value: any Swift.Encodable)
+  func addViewAttributes(_ attributes: [DatadogInternal.AttributeKey : any Swift.Encodable])
+  func removeViewAttribute(forKey key: DatadogInternal.AttributeKey)
+  func removeViewAttributes(forKeys keys: [DatadogInternal.AttributeKey])
+  #if compiler(>=5.3) && $NonescapableTypes
+  func startView(viewController: UIKit.UIViewController, name: Swift.String?, attributes: [DatadogInternal.AttributeKey : any Swift.Encodable])
+  #endif
+  func stopView(viewController: UIKit.UIViewController, attributes: [DatadogInternal.AttributeKey : any Swift.Encodable])
+  #if compiler(>=5.3) && $NonescapableTypes
+  func startView(key: Swift.String, name: Swift.String?, attributes: [DatadogInternal.AttributeKey : any Swift.Encodable])
+  #endif
+  func stopView(key: Swift.String, attributes: [DatadogInternal.AttributeKey : any Swift.Encodable])
+  func addTiming(name: Swift.String)
+}
+public protocol UIKitRUMViewsPredicate {
+  #if compiler(>=5.3) && $NonescapableTypes
+  func rumView(for viewController: UIKit.UIViewController) -> DatadogRUM.RUMView?
+  #endif
+}
+public struct DefaultUIKitRUMViewsPredicate : DatadogRUM.UIKitRUMViewsPredicate {
+  public init()
+  #if compiler(>=5.3) && $NonescapableTypes
+  public func rumView(for viewController: UIKit.UIViewController) -> DatadogRUM.RUMView?
+  #endif
+}
+extension DatadogRUM.RUMMonitorProtocol {
+  #if compiler(>=5.3) && $NonescapableTypes
+  public var _internal: DatadogRUM.DatadogInternalInterface? {
+    get
+  }
+  #endif
+}
+public struct DatadogInternalInterface {
+  public func addLongTask(at time: Foundation.Date, duration: Foundation.TimeInterval, attributes: [DatadogInternal.AttributeKey : any Swift.Encodable] = [:])
+  public func updatePerformanceMetric(at time: Foundation.Date, metric: DatadogRUM.PerformanceMetric, value: Swift.Double, attributes: [DatadogInternal.AttributeKey : any Swift.Encodable] = [:])
+  public func setInternalViewAttribute(at time: Foundation.Date, key: DatadogInternal.AttributeKey, value: any Swift.Encodable)
+  public func reportAppDisplayInitialized(at time: Foundation.Date)
+  #if compiler(>=5.3) && $NonescapableTypes
+  public func addResourceMetrics(at time: Foundation.Date, resourceKey: Swift.String, fetch: (start: Foundation.Date, end: Foundation.Date), redirection: (start: Foundation.Date, end: Foundation.Date)?, dns: (start: Foundation.Date, end: Foundation.Date)?, connect: (start: Foundation.Date, end: Foundation.Date)?, ssl: (start: Foundation.Date, end: Foundation.Date)?, firstByte: (start: Foundation.Date, end: Foundation.Date)?, download: (start: Foundation.Date, end: Foundation.Date)?, responseBodySize: (encoded: Swift.Int64, decoded: Swift.Int64)? = nil, requestBodySize: (encoded: Swift.Int64, decoded: Swift.Int64)? = nil, attributes: [DatadogInternal.AttributeKey : any Swift.Encodable] = [:])
+  #endif
+  #if compiler(>=5.3) && $NonescapableTypes
+  public func addAction(at time: Foundation.Date, type: DatadogRUM.RUMActionType, name: Swift.String, heatmapAttributes: DatadogInternal.HeatmapAttributes?, attributes: [DatadogInternal.AttributeKey : any Swift.Encodable] = [:])
+  #endif
+}
+public protocol SwiftUIRUMActionsPredicate {
+  #if compiler(>=5.3) && $NonescapableTypes
+  func rumAction(with componentName: Swift.String) -> DatadogRUM.RUMAction?
+  #endif
+}
+public struct DefaultSwiftUIRUMActionsPredicate {
+  public init(isLegacyDetectionEnabled: Swift.Bool)
+}
+extension DatadogRUM.DefaultSwiftUIRUMActionsPredicate : DatadogRUM.SwiftUIRUMActionsPredicate {
+  #if compiler(>=5.3) && $NonescapableTypes
+  public func rumAction(with componentName: Swift.String) -> DatadogRUM.RUMAction?
+  #endif
+}
+public typealias UIKitRUMActionsPredicate = DatadogRUM.UITouchRUMActionsPredicate
+public protocol UITouchRUMActionsPredicate {
+  #if compiler(>=5.3) && $NonescapableTypes
+  func rumAction(targetView: UIKit.UIView) -> DatadogRUM.RUMAction?
+  #endif
+}
+public protocol UIPressRUMActionsPredicate {
+  #if compiler(>=5.3) && $NonescapableTypes
+  func rumAction(press type: UIKit.UIPress.PressType, targetView: UIKit.UIView) -> DatadogRUM.RUMAction?
+  #endif
+}
+public struct DefaultUIKitRUMActionsPredicate {
+  public init()
+}
+extension DatadogRUM.DefaultUIKitRUMActionsPredicate : DatadogRUM.UITouchRUMActionsPredicate {
+  #if compiler(>=5.3) && $NonescapableTypes
+  public func rumAction(targetView: UIKit.UIView) -> DatadogRUM.RUMAction?
+  #endif
+}
+extension DatadogRUM.DefaultUIKitRUMActionsPredicate : DatadogRUM.UIPressRUMActionsPredicate {
+  #if compiler(>=5.3) && $NonescapableTypes
+  public func rumAction(press type: UIKit.UIPress.PressType, targetView: UIKit.UIView) -> DatadogRUM.RUMAction?
+  #endif
+}
+public struct TNSResourceParams {
+  public let url: Swift.String
+  public let timeSinceViewStart: Foundation.TimeInterval
+  public let viewName: Swift.String
+}
+public protocol NetworkSettledResourcePredicate {
+  func isInitialResource(from resourceParams: DatadogRUM.TNSResourceParams) -> Swift.Bool
+}
+public struct TimeBasedTNSResourcePredicate : DatadogRUM.NetworkSettledResourcePredicate {
+  public static let defaultThreshold: Swift.Double
+  public init(threshold: Foundation.TimeInterval = TimeBasedTNSResourcePredicate.defaultThreshold)
+  public func isInitialResource(from resourceParams: DatadogRUM.TNSResourceParams) -> Swift.Bool
+}
+public struct INVActionParams {
+  public let type: DatadogRUM.RUMActionType
+  public let name: Swift.String
+  public let timeToNextView: Foundation.TimeInterval
+  public let nextViewName: Swift.String
+}
+public protocol NextViewActionPredicate {
+  func isLastAction(from actionParams: DatadogRUM.INVActionParams) -> Swift.Bool
+}
+public struct TimeBasedINVActionPredicate : DatadogRUM.NextViewActionPredicate {
+  public static let defaultMaxTimeToNextView: Swift.Double
+  public init(maxTimeToNextView: Foundation.TimeInterval = TimeBasedINVActionPredicate.defaultMaxTimeToNextView)
+  public func isLastAction(from actionParams: DatadogRUM.INVActionParams) -> Swift.Bool
+}
+extension DatadogRUM.PerformanceMetric : Swift.Equatable {}
+extension DatadogRUM.PerformanceMetric : Swift.Hashable {}
+extension DatadogRUM.RUM.Configuration.VitalsFrequency : Swift.Equatable {}
+extension DatadogRUM.RUM.Configuration.VitalsFrequency : Swift.Hashable {}
+extension DatadogRUM.RUM.Configuration.VitalsFrequency : Swift.RawRepresentable {}
+extension DatadogRUM.RUM.Configuration.FeatureFlag : Swift.Equatable {}
+extension DatadogRUM.RUM.Configuration.FeatureFlag : Swift.Hashable {}
+extension DatadogRUM.RUM.Configuration.FeatureFlag : Swift.RawRepresentable {}
+extension DatadogRUM.RUMActionType : Swift.Equatable {}
+extension DatadogRUM.RUMActionType : Swift.Hashable {}
+extension DatadogRUM.RUMErrorSource : Swift.Equatable {}
+extension DatadogRUM.RUMErrorSource : Swift.Hashable {}

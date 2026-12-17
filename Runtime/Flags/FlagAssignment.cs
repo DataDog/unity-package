@@ -25,7 +25,7 @@ namespace Datadog.Unity.Flags
             VariationType = variationType ?? string.Empty;
             VariationValue = variationValue;
             DoLog = doLog;
-            AllocationKey = allocationKey ?? string.Empty;
+            AllocationKey = allocationKey;
             VariationKey = variationKey ?? string.Empty;
             Reason = reason ?? string.Empty;
         }
@@ -76,7 +76,7 @@ namespace Datadog.Unity.Flags
 
             try
             {
-                value = VariationValue.ToObject<T>();
+                value = DatadogJson.ToObject<T>(VariationValue);
                 return true;
             }
             catch (Exception e)

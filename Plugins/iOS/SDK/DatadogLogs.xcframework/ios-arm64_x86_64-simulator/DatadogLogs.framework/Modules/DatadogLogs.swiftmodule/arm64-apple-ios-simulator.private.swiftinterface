@@ -1,0 +1,801 @@
+// swift-interface-format-version: 1.0
+// swift-compiler-version: Apple Swift version 6.2 effective-5.10 (swiftlang-6.2.0.19.9 clang-1700.3.19.1)
+// swift-module-flags: -target arm64-apple-ios15.0-simulator -enable-objc-interop -enable-library-evolution -swift-version 5 -enforce-exclusivity=checked -O -enable-experimental-feature DebugDescriptionMacro -enable-bare-slash-regex -module-name DatadogLogs
+// swift-module-flags-ignorable: -no-verify-emitted-module-interface -formal-cxx-interoperability-mode=off -interface-compiler-version 6.2
+@_spi(Internal) import DatadogInternal
+import Foundation
+import Swift
+import _Concurrency
+import _StringProcessing
+import _SwiftConcurrencyShims
+public struct Logger {
+  public struct Configuration {
+    public enum ConsoleLogFormat {
+      case short
+      case shortWith(prefix: Swift.String)
+    }
+    public var service: Swift.String?
+    public var name: Swift.String?
+    public var networkInfoEnabled: Swift.Bool
+    public var bundleWithRumEnabled: Swift.Bool
+    public var bundleWithTraceEnabled: Swift.Bool
+    public var remoteSampleRate: Swift.Float
+    public var remoteLogThreshold: DatadogLogs.LogLevel
+    public var consoleLogFormat: DatadogLogs.Logger.Configuration.ConsoleLogFormat?
+    #if compiler(>=5.3) && $NonescapableTypes
+    public init(service: Swift.String? = nil, name: Swift.String? = nil, networkInfoEnabled: Swift.Bool = false, bundleWithRumEnabled: Swift.Bool = true, bundleWithTraceEnabled: Swift.Bool = true, remoteSampleRate: Swift.Float = .maxSampleRate, remoteLogThreshold: DatadogLogs.LogLevel = .debug, consoleLogFormat: DatadogLogs.Logger.Configuration.ConsoleLogFormat? = nil)
+    #endif
+  }
+  public static func create(with configuration: DatadogLogs.Logger.Configuration = .init(), in core: any DatadogInternal.DatadogCoreProtocol = CoreRegistry.default) -> any DatadogLogs.LoggerProtocol
+}
+public enum Logs {
+  public struct Configuration {
+    public typealias EventMapper = (DatadogLogs.LogEvent) -> DatadogLogs.LogEvent?
+    public var eventMapper: DatadogLogs.Logs.Configuration.EventMapper?
+    public var customEndpoint: Foundation.URL?
+    #if compiler(>=5.3) && $NonescapableTypes
+    public init(eventMapper: DatadogLogs.Logs.Configuration.EventMapper? = nil, customEndpoint: Foundation.URL? = nil)
+    #endif
+  }
+  public static func enable(with configuration: DatadogLogs.Logs.Configuration = .init(), in core: any DatadogInternal.DatadogCoreProtocol = CoreRegistry.default)
+  public static func addAttribute(forKey key: DatadogInternal.AttributeKey, value: any Swift.Encodable, in core: any DatadogInternal.DatadogCoreProtocol = CoreRegistry.default)
+  public static func removeAttribute(forKey key: DatadogInternal.AttributeKey, in core: any DatadogInternal.DatadogCoreProtocol = CoreRegistry.default)
+}
+extension DatadogLogs.Logs {
+  public struct Attributes {
+    public static let errorFingerprint: Swift.String
+  }
+}
+extension DatadogLogs.Logs.Configuration : DatadogInternal.InternalExtended {
+  public typealias ExtendedType = DatadogLogs.Logs.Configuration
+}
+extension DatadogInternal.InternalExtension where ExtendedType == DatadogLogs.Logs.Configuration {
+  public mutating func setLogEventMapper(_ mapper: any DatadogLogs.LogEventMapper)
+}
+public protocol LogEventMapper {
+  func map(event: DatadogLogs.LogEvent, callback: @escaping (DatadogLogs.LogEvent) -> Swift.Void)
+}
+public protocol InternalLoggerProtocol {
+  #if compiler(>=5.3) && $NonescapableTypes
+  func log(level: DatadogLogs.LogLevel, message: Swift.String, errorKind: Swift.String?, errorMessage: Swift.String?, stackTrace: Swift.String?, attributes: [Swift.String : any Swift.Encodable]?)
+  #endif
+  #if compiler(>=5.3) && $NonescapableTypes
+  func critical(message: Swift.String, error: (any Swift.Error)?, attributes: [Swift.String : any Swift.Encodable]?, completionHandler: @escaping DatadogInternal.CompletionHandler)
+  #endif
+}
+extension DatadogLogs.LoggerProtocol {
+  public var _internal: any DatadogLogs.InternalLoggerProtocol {
+    get
+  }
+}
+public struct LogEvent : Swift.Encodable {
+  public enum Status : Swift.String, Swift.Encodable, Swift.CaseIterable, Swift.Equatable {
+    case debug
+    case info
+    case notice
+    case warn
+    case error
+    case critical
+    case emergency
+    #if compiler(>=5.3) && $NonescapableTypes
+    public init?(rawValue: Swift.String)
+    #endif
+    public typealias AllCases = [DatadogLogs.LogEvent.Status]
+    public typealias RawValue = Swift.String
+    nonisolated public static var allCases: [DatadogLogs.LogEvent.Status] {
+      get
+    }
+    public var rawValue: Swift.String {
+      get
+    }
+  }
+  public struct Attributes {
+    public var userAttributes: [Swift.String : any Swift.Encodable]
+  }
+  public struct Error {
+    public struct BinaryImage : Swift.Codable {
+      public let arch: Swift.String?
+      public let isSystem: Swift.Bool
+      public let loadAddress: Swift.String?
+      public let maxAddress: Swift.String?
+      public let name: Swift.String
+      public let uuid: Swift.String
+      public func encode(to encoder: any Swift.Encoder) throws
+      public init(from decoder: any Swift.Decoder) throws
+    }
+    public var kind: Swift.String?
+    public var message: Swift.String?
+    public var stack: Swift.String?
+    public var sourceType: Swift.String
+    public var fingerprint: Swift.String?
+    public var binaryImages: [DatadogLogs.LogEvent.Error.BinaryImage]?
+  }
+  public struct Dd : Swift.Codable {
+    public struct Device : Swift.Codable {
+      public let architecture: Swift.String
+      public func encode(to encoder: any Swift.Encoder) throws
+      public init(from decoder: any Swift.Decoder) throws
+    }
+    public let device: DatadogLogs.LogEvent.Dd.Device
+    public func encode(to encoder: any Swift.Encoder) throws
+    public init(from decoder: any Swift.Decoder) throws
+  }
+  public let date: Foundation.Date
+  public let status: DatadogLogs.LogEvent.Status
+  public var message: Swift.String
+  public var error: DatadogLogs.LogEvent.Error?
+  public let serviceName: Swift.String
+  public let environment: Swift.String
+  public let loggerName: Swift.String
+  public let loggerVersion: Swift.String
+  public let threadName: Swift.String?
+  public let applicationVersion: Swift.String
+  public let applicationBuildNumber: Swift.String
+  public let buildId: Swift.String?
+  public let variant: Swift.String?
+  public let dd: DatadogLogs.LogEvent.Dd
+  public let device: DatadogInternal.Device
+  public let os: DatadogInternal.OperatingSystem
+  public var userInfo: DatadogInternal.UserInfo
+  public var accountInfo: DatadogInternal.AccountInfo?
+  public let networkConnectionInfo: DatadogInternal.NetworkConnectionInfo?
+  public let mobileCarrierInfo: DatadogInternal.CarrierInfo?
+  public var attributes: DatadogLogs.LogEvent.Attributes
+  public let ddTags: Swift.String
+  public var tags: [Swift.String]?
+  public func encode(to encoder: any Swift.Encoder) throws
+}
+@_spi(objc) @_hasMissingDesignatedInitializers @objc(DDLogEvent) @objcMembers public class objc_LogEvent : ObjectiveC.NSObject {
+  @_spi(objc) @objc public var date: Foundation.Date {
+    @_spi(objc) @objc get
+  }
+  @_spi(objc) @objc public var status: DatadogLogs.objc_LogEventStatus {
+    @_spi(objc) @objc get
+  }
+  @_spi(objc) @objc public var message: Swift.String {
+    @_spi(objc) @objc get
+    @_spi(objc) @objc set
+  }
+  #if compiler(>=5.3) && $NonescapableTypes
+  @_spi(objc) @objc public var error: DatadogLogs.objc_LogEventError? {
+    @_spi(objc) @objc get
+  }
+  #endif
+  @_spi(objc) @objc public var serviceName: Swift.String {
+    @_spi(objc) @objc get
+  }
+  @_spi(objc) @objc public var environment: Swift.String {
+    @_spi(objc) @objc get
+  }
+  @_spi(objc) @objc public var loggerName: Swift.String {
+    @_spi(objc) @objc get
+  }
+  @_spi(objc) @objc public var loggerVersion: Swift.String {
+    @_spi(objc) @objc get
+  }
+  #if compiler(>=5.3) && $NonescapableTypes
+  @_spi(objc) @objc public var threadName: Swift.String? {
+    @_spi(objc) @objc get
+  }
+  #endif
+  @_spi(objc) @objc public var applicationVersion: Swift.String {
+    @_spi(objc) @objc get
+  }
+  @_spi(objc) @objc public var applicationBuildNumber: Swift.String {
+    @_spi(objc) @objc get
+  }
+  #if compiler(>=5.3) && $NonescapableTypes
+  @_spi(objc) @objc public var buildId: Swift.String? {
+    @_spi(objc) @objc get
+  }
+  #endif
+  #if compiler(>=5.3) && $NonescapableTypes
+  @_spi(objc) @objc public var variant: Swift.String? {
+    @_spi(objc) @objc get
+  }
+  #endif
+  @_spi(objc) @objc public var dd: DatadogLogs.objc_LogEventDd {
+    @_spi(objc) @objc get
+  }
+  @_spi(objc) @objc public var device: DatadogLogs.objc_LogEventDevice {
+    @_spi(objc) @objc get
+  }
+  @_spi(objc) @objc public var os: DatadogLogs.objc_LogEventOperatingSystem {
+    @_spi(objc) @objc get
+  }
+  @_spi(objc) @objc public var userInfo: DatadogLogs.objc_LogEventUserInfo {
+    @_spi(objc) @objc get
+  }
+  #if compiler(>=5.3) && $NonescapableTypes
+  @_spi(objc) @objc public var accountInfo: DatadogLogs.objc_LogEventAccountInfo? {
+    @_spi(objc) @objc get
+  }
+  #endif
+  #if compiler(>=5.3) && $NonescapableTypes
+  @_spi(objc) @objc public var networkConnectionInfo: DatadogLogs.objc_LogEventNetworkConnectionInfo? {
+    @_spi(objc) @objc get
+  }
+  #endif
+  #if compiler(>=5.3) && $NonescapableTypes
+  @_spi(objc) @objc public var mobileCarrierInfo: DatadogLogs.objc_LogEventCarrierInfo? {
+    @_spi(objc) @objc get
+  }
+  #endif
+  @_spi(objc) @objc public var attributes: DatadogLogs.objc_LogEventAttributes {
+    @_spi(objc) @objc get
+  }
+  #if compiler(>=5.3) && $NonescapableTypes
+  @_spi(objc) @objc public var tags: [Swift.String]? {
+    @_spi(objc) @objc get
+    @_spi(objc) @objc set
+  }
+  #endif
+  @_spi(objc) @objc deinit
+}
+@_spi(objc) @objc(DDLogEventStatus) public enum objc_LogEventStatus : Swift.Int {
+  @_spi(objc) case debug
+  @_spi(objc) case info
+  @_spi(objc) case notice
+  @_spi(objc) case warn
+  @_spi(objc) case error
+  @_spi(objc) case critical
+  @_spi(objc) case emergency
+  #if compiler(>=5.3) && $NonescapableTypes
+  @_spi(objc) public init?(rawValue: Swift.Int)
+  #endif
+  @_spi(objc) public typealias RawValue = Swift.Int
+  @_spi(objc) public var rawValue: Swift.Int {
+    @_spi(objc) get
+  }
+}
+@_spi(objc) @_hasMissingDesignatedInitializers @objc(DDLogEventAttributes) @objcMembers public class objc_LogEventAttributes : ObjectiveC.NSObject {
+  @_spi(objc) @objc public var userAttributes: [Swift.String : Any] {
+    @_spi(objc) @objc get
+    @_spi(objc) @objc set
+  }
+  @_spi(objc) @objc deinit
+}
+@_spi(objc) @_hasMissingDesignatedInitializers @objc(DDLogEventUserInfo) @objcMembers public class objc_LogEventUserInfo : ObjectiveC.NSObject {
+  #if compiler(>=5.3) && $NonescapableTypes
+  @_spi(objc) @objc public var id: Swift.String? {
+    @_spi(objc) @objc get
+  }
+  #endif
+  #if compiler(>=5.3) && $NonescapableTypes
+  @_spi(objc) @objc public var name: Swift.String? {
+    @_spi(objc) @objc get
+  }
+  #endif
+  #if compiler(>=5.3) && $NonescapableTypes
+  @_spi(objc) @objc public var email: Swift.String? {
+    @_spi(objc) @objc get
+  }
+  #endif
+  #if compiler(>=5.3) && $NonescapableTypes
+  @_spi(objc) @objc public var anonymousId: Swift.String? {
+    @_spi(objc) @objc get
+  }
+  #endif
+  @_spi(objc) @objc public var extraInfo: [Swift.String : Any] {
+    @_spi(objc) @objc get
+    @_spi(objc) @objc set
+  }
+  @_spi(objc) @objc deinit
+}
+@_spi(objc) @_hasMissingDesignatedInitializers @objc(DDLogEventAccountInfo) @objcMembers public class objc_LogEventAccountInfo : ObjectiveC.NSObject {
+  @_spi(objc) @objc public var id: Swift.String {
+    @_spi(objc) @objc get
+  }
+  #if compiler(>=5.3) && $NonescapableTypes
+  @_spi(objc) @objc public var name: Swift.String? {
+    @_spi(objc) @objc get
+  }
+  #endif
+  @_spi(objc) @objc public var extraInfo: [Swift.String : Any] {
+    @_spi(objc) @objc get
+    @_spi(objc) @objc set
+  }
+  @_spi(objc) @objc deinit
+}
+@_spi(objc) @_hasMissingDesignatedInitializers @objc(DDLogEventError) @objcMembers public class objc_LogEventError : ObjectiveC.NSObject {
+  #if compiler(>=5.3) && $NonescapableTypes
+  @_spi(objc) @objc public var kind: Swift.String? {
+    @_spi(objc) @objc get
+    @_spi(objc) @objc set
+  }
+  #endif
+  #if compiler(>=5.3) && $NonescapableTypes
+  @_spi(objc) @objc public var message: Swift.String? {
+    @_spi(objc) @objc get
+    @_spi(objc) @objc set
+  }
+  #endif
+  #if compiler(>=5.3) && $NonescapableTypes
+  @_spi(objc) @objc public var stack: Swift.String? {
+    @_spi(objc) @objc get
+    @_spi(objc) @objc set
+  }
+  #endif
+  @_spi(objc) @objc public var sourceType: Swift.String {
+    @_spi(objc) @objc get
+    @_spi(objc) @objc set
+  }
+  #if compiler(>=5.3) && $NonescapableTypes
+  @_spi(objc) @objc public var fingerprint: Swift.String? {
+    @_spi(objc) @objc get
+    @_spi(objc) @objc set
+  }
+  #endif
+  #if compiler(>=5.3) && $NonescapableTypes
+  @_spi(objc) @objc public var binaryImages: [DatadogLogs.objc_LogEventBinaryImage]? {
+    @_spi(objc) @objc get
+    @_spi(objc) @objc set
+  }
+  #endif
+  @_spi(objc) @objc deinit
+}
+@_spi(objc) @_hasMissingDesignatedInitializers @objc(DDLogEventBinaryImage) @objcMembers public class objc_LogEventBinaryImage : ObjectiveC.NSObject {
+  #if compiler(>=5.3) && $NonescapableTypes
+  @_spi(objc) @objc public var arch: Swift.String? {
+    @_spi(objc) @objc get
+  }
+  #endif
+  @_spi(objc) @objc public var isSystem: Swift.Bool {
+    @_spi(objc) @objc get
+  }
+  #if compiler(>=5.3) && $NonescapableTypes
+  @_spi(objc) @objc public var loadAddress: Swift.String? {
+    @_spi(objc) @objc get
+  }
+  #endif
+  #if compiler(>=5.3) && $NonescapableTypes
+  @_spi(objc) @objc public var maxAddress: Swift.String? {
+    @_spi(objc) @objc get
+  }
+  #endif
+  @_spi(objc) @objc public var name: Swift.String {
+    @_spi(objc) @objc get
+  }
+  @_spi(objc) @objc public var uuid: Swift.String {
+    @_spi(objc) @objc get
+  }
+  @_spi(objc) @objc deinit
+}
+@_spi(objc) @_hasMissingDesignatedInitializers @objc(DDLogEventOperatingSystem) @objcMembers public class objc_LogEventOperatingSystem : ObjectiveC.NSObject {
+  @_spi(objc) @objc public var name: Swift.String {
+    @_spi(objc) @objc get
+  }
+  @_spi(objc) @objc public var version: Swift.String {
+    @_spi(objc) @objc get
+  }
+  #if compiler(>=5.3) && $NonescapableTypes
+  @_spi(objc) @objc public var build: Swift.String? {
+    @_spi(objc) @objc get
+  }
+  #endif
+  @_spi(objc) @objc public var versionMajor: Swift.String {
+    @_spi(objc) @objc get
+  }
+  @_spi(objc) @objc deinit
+}
+@_spi(objc) @_hasMissingDesignatedInitializers @objc(DDLogEventDd) @objcMembers public class objc_LogEventDd : ObjectiveC.NSObject {
+  @_spi(objc) @objc public var device: DatadogLogs.objc_LogEventDDDevice {
+    @_spi(objc) @objc get
+  }
+  @_spi(objc) @objc deinit
+}
+@_spi(objc) @_hasMissingDesignatedInitializers @objc(DDLogEventDDDevice) @objcMembers public class objc_LogEventDDDevice : ObjectiveC.NSObject {
+  @_spi(objc) @objc public var architecture: Swift.String {
+    @_spi(objc) @objc get
+  }
+  @_spi(objc) @objc deinit
+}
+@_spi(objc) @_hasMissingDesignatedInitializers @objc(DDLogEventDevice) @objcMembers public class objc_LogEventDevice : ObjectiveC.NSObject {
+  #if compiler(>=5.3) && $NonescapableTypes
+  @_spi(objc) @objc public var architecture: Swift.String? {
+    @_spi(objc) @objc get
+  }
+  #endif
+  #if compiler(>=5.3) && $NonescapableTypes
+  @_spi(objc) @objc public var batteryLevel: Foundation.NSNumber? {
+    @_spi(objc) @objc get
+  }
+  #endif
+  #if compiler(>=5.3) && $NonescapableTypes
+  @_spi(objc) @objc public var brand: Swift.String? {
+    @_spi(objc) @objc get
+  }
+  #endif
+  #if compiler(>=5.3) && $NonescapableTypes
+  @_spi(objc) @objc public var brightnessLevel: Foundation.NSNumber? {
+    @_spi(objc) @objc get
+  }
+  #endif
+  #if compiler(>=5.3) && $NonescapableTypes
+  @_spi(objc) @objc public var isLowRam: Foundation.NSNumber? {
+    @_spi(objc) @objc get
+  }
+  #endif
+  #if compiler(>=5.3) && $NonescapableTypes
+  @_spi(objc) @objc public var locale: Swift.String? {
+    @_spi(objc) @objc get
+  }
+  #endif
+  #if compiler(>=5.3) && $NonescapableTypes
+  @_spi(objc) @objc public var locales: [Swift.String]? {
+    @_spi(objc) @objc get
+  }
+  #endif
+  #if compiler(>=5.3) && $NonescapableTypes
+  @_spi(objc) @objc public var logicalCpuCount: Foundation.NSNumber? {
+    @_spi(objc) @objc get
+  }
+  #endif
+  #if compiler(>=5.3) && $NonescapableTypes
+  @_spi(objc) @objc public var model: Swift.String? {
+    @_spi(objc) @objc get
+  }
+  #endif
+  #if compiler(>=5.3) && $NonescapableTypes
+  @_spi(objc) @objc public var name: Swift.String? {
+    @_spi(objc) @objc get
+  }
+  #endif
+  #if compiler(>=5.3) && $NonescapableTypes
+  @_spi(objc) @objc public var powerSavingMode: Foundation.NSNumber? {
+    @_spi(objc) @objc get
+  }
+  #endif
+  #if compiler(>=5.3) && $NonescapableTypes
+  @_spi(objc) @objc public var timeZone: Swift.String? {
+    @_spi(objc) @objc get
+  }
+  #endif
+  #if compiler(>=5.3) && $NonescapableTypes
+  @_spi(objc) @objc public var totalRam: Foundation.NSNumber? {
+    @_spi(objc) @objc get
+  }
+  #endif
+  @_spi(objc) @objc public var type: DatadogLogs.objc_LogEventDeviceDeviceType {
+    @_spi(objc) @objc get
+  }
+  @_spi(objc) @objc deinit
+}
+@_spi(objc) @objc(DDLogEventDeviceDeviceType) public enum objc_LogEventDeviceDeviceType : Swift.Int {
+  @_spi(objc) case none
+  @_spi(objc) case mobile
+  @_spi(objc) case desktop
+  @_spi(objc) case tablet
+  @_spi(objc) case tv
+  @_spi(objc) case gamingConsole
+  @_spi(objc) case bot
+  @_spi(objc) case other
+  #if compiler(>=5.3) && $NonescapableTypes
+  @_spi(objc) public init?(rawValue: Swift.Int)
+  #endif
+  @_spi(objc) public typealias RawValue = Swift.Int
+  @_spi(objc) public var rawValue: Swift.Int {
+    @_spi(objc) get
+  }
+}
+@_spi(objc) @_hasMissingDesignatedInitializers @objc(DDLogEventNetworkConnectionInfo) @objcMembers public class objc_LogEventNetworkConnectionInfo : ObjectiveC.NSObject {
+  @_spi(objc) @objc public var reachability: DatadogLogs.objc_LogEventReachability {
+    @_spi(objc) @objc get
+  }
+  #if compiler(>=5.3) && $NonescapableTypes
+  @_spi(objc) @objc public var availableInterfaces: [Swift.Int]? {
+    @_spi(objc) @objc get
+  }
+  #endif
+  #if compiler(>=5.3) && $NonescapableTypes
+  @_spi(objc) @objc public var supportsIPv4: Foundation.NSNumber? {
+    @_spi(objc) @objc get
+  }
+  #endif
+  #if compiler(>=5.3) && $NonescapableTypes
+  @_spi(objc) @objc public var supportsIPv6: Foundation.NSNumber? {
+    @_spi(objc) @objc get
+  }
+  #endif
+  #if compiler(>=5.3) && $NonescapableTypes
+  @_spi(objc) @objc public var isExpensive: Foundation.NSNumber? {
+    @_spi(objc) @objc get
+  }
+  #endif
+  #if compiler(>=5.3) && $NonescapableTypes
+  @_spi(objc) @objc public var isConstrained: Foundation.NSNumber? {
+    @_spi(objc) @objc get
+  }
+  #endif
+  @_spi(objc) @objc public var linkQuality: DatadogLogs.objc_LogEventLinkQuality {
+    @_spi(objc) @objc get
+  }
+  @_spi(objc) @objc deinit
+}
+@_spi(objc) @objc(DDLogEventReachability) public enum objc_LogEventReachability : Swift.Int {
+  @_spi(objc) case yes
+  @_spi(objc) case maybe
+  @_spi(objc) case no
+  #if compiler(>=5.3) && $NonescapableTypes
+  @_spi(objc) public init?(rawValue: Swift.Int)
+  #endif
+  @_spi(objc) public typealias RawValue = Swift.Int
+  @_spi(objc) public var rawValue: Swift.Int {
+    @_spi(objc) get
+  }
+}
+@_spi(objc) @objc(DDLogEventInterface) public enum objc_LogEventInterface : Swift.Int {
+  @_spi(objc) case wifi
+  @_spi(objc) case wiredEthernet
+  @_spi(objc) case cellular
+  @_spi(objc) case loopback
+  @_spi(objc) case other
+  #if compiler(>=5.3) && $NonescapableTypes
+  @_spi(objc) public init?(rawValue: Swift.Int)
+  #endif
+  @_spi(objc) public typealias RawValue = Swift.Int
+  @_spi(objc) public var rawValue: Swift.Int {
+    @_spi(objc) get
+  }
+}
+@_spi(objc) @objc(DDLogEventLinkQuality) public enum objc_LogEventLinkQuality : Swift.Int {
+  @_spi(objc) case none
+  @_spi(objc) case good
+  @_spi(objc) case minimal
+  @_spi(objc) case moderate
+  @_spi(objc) case unknown
+  #if compiler(>=5.3) && $NonescapableTypes
+  @_spi(objc) public init?(rawValue: Swift.Int)
+  #endif
+  @_spi(objc) public typealias RawValue = Swift.Int
+  @_spi(objc) public var rawValue: Swift.Int {
+    @_spi(objc) get
+  }
+}
+@_spi(objc) @_hasMissingDesignatedInitializers @objc(DDLogEventCarrierInfo) @objcMembers public class objc_LogEventCarrierInfo : ObjectiveC.NSObject {
+  #if compiler(>=5.3) && $NonescapableTypes
+  @_spi(objc) @objc public var carrierName: Swift.String? {
+    @_spi(objc) @objc get
+  }
+  #endif
+  #if compiler(>=5.3) && $NonescapableTypes
+  @_spi(objc) @objc public var carrierISOCountryCode: Swift.String? {
+    @_spi(objc) @objc get
+  }
+  #endif
+  @_spi(objc) @objc public var carrierAllowsVOIP: Swift.Bool {
+    @_spi(objc) @objc get
+  }
+  @_spi(objc) @objc public var radioAccessTechnology: DatadogLogs.objc_LogEventRadioAccessTechnology {
+    @_spi(objc) @objc get
+  }
+  @_spi(objc) @objc deinit
+}
+@_spi(objc) @objc(DDLogEventRadioAccessTechnology) public enum objc_LogEventRadioAccessTechnology : Swift.Int {
+  @_spi(objc) case GPRS
+  @_spi(objc) case Edge
+  @_spi(objc) case WCDMA
+  @_spi(objc) case HSDPA
+  @_spi(objc) case HSUPA
+  @_spi(objc) case CDMA1x
+  @_spi(objc) case CDMAEVDORev0
+  @_spi(objc) case CDMAEVDORevA
+  @_spi(objc) case CDMAEVDORevB
+  @_spi(objc) case eHRPD
+  @_spi(objc) case LTE
+  @_spi(objc) case unknown
+  #if compiler(>=5.3) && $NonescapableTypes
+  @_spi(objc) public init?(rawValue: Swift.Int)
+  #endif
+  @_spi(objc) public typealias RawValue = Swift.Int
+  @_spi(objc) public var rawValue: Swift.Int {
+    @_spi(objc) get
+  }
+}
+@_spi(objc) @objc(DDLogLevel) public enum objc_LogLevel : Swift.Int {
+  @_spi(objc) case debug
+  @_spi(objc) case info
+  @_spi(objc) case notice
+  @_spi(objc) case warn
+  @_spi(objc) case error
+  @_spi(objc) case critical
+  #if compiler(>=5.3) && $NonescapableTypes
+  @_spi(objc) public init?(rawValue: Swift.Int)
+  #endif
+  @_spi(objc) public typealias RawValue = Swift.Int
+  @_spi(objc) public var rawValue: Swift.Int {
+    @_spi(objc) get
+  }
+}
+@_spi(objc) @_inheritsConvenienceInitializers @objc(DDLogsConfiguration) @objcMembers final public class objc_LogsConfiguration : ObjectiveC.NSObject {
+  #if compiler(>=5.3) && $NonescapableTypes
+  @_spi(objc) @objc final public var customEndpoint: Foundation.URL? {
+    @_spi(objc) @objc get
+    @_spi(objc) @objc set
+  }
+  #endif
+  @_spi(objc) @objc override dynamic public init()
+  #if compiler(>=5.3) && $NonescapableTypes
+  @_spi(objc) @objc public init(customEndpoint: Foundation.URL? = nil)
+  #endif
+  #if compiler(>=5.3) && $NonescapableTypes
+  @_spi(objc) @objc final public func setEventMapper(_ mapper: @escaping (DatadogLogs.objc_LogEvent) -> DatadogLogs.objc_LogEvent?)
+  #endif
+  @_spi(objc) @objc deinit
+}
+@_spi(objc) @_inheritsConvenienceInitializers @objc(DDLogs) @objcMembers final public class objc_Logs : ObjectiveC.NSObject {
+  @_spi(objc) @objc public static func enable(with configuration: DatadogLogs.objc_LogsConfiguration = .init())
+  #if compiler(>=5.3) && $NonescapableTypes
+  @_spi(objc) @objc public static func enable(with configuration: DatadogLogs.objc_LogsConfiguration, instanceName: Swift.String?)
+  #endif
+  @_spi(objc) @objc public static func addAttribute(forKey key: Swift.String, value: Any)
+  #if compiler(>=5.3) && $NonescapableTypes
+  @_spi(objc) @objc public static func addAttribute(forKey key: Swift.String, value: Any, instanceName: Swift.String?)
+  #endif
+  @_spi(objc) @objc public static func removeAttribute(forKey key: Swift.String)
+  #if compiler(>=5.3) && $NonescapableTypes
+  @_spi(objc) @objc public static func removeAttribute(forKey key: Swift.String, instanceName: Swift.String?)
+  #endif
+  @_spi(objc) @objc override dynamic public init()
+  @_spi(objc) @objc deinit
+}
+@_spi(objc) @_inheritsConvenienceInitializers @objc(DDLoggerConfiguration) @objcMembers final public class objc_LoggerConfiguration : ObjectiveC.NSObject {
+  #if compiler(>=5.3) && $NonescapableTypes
+  @_spi(objc) @objc final public var service: Swift.String? {
+    @_spi(objc) @objc get
+    @_spi(objc) @objc set
+  }
+  #endif
+  #if compiler(>=5.3) && $NonescapableTypes
+  @_spi(objc) @objc final public var name: Swift.String? {
+    @_spi(objc) @objc get
+    @_spi(objc) @objc set
+  }
+  #endif
+  @_spi(objc) @objc final public var networkInfoEnabled: Swift.Bool {
+    @_spi(objc) @objc get
+    @_spi(objc) @objc set
+  }
+  @_spi(objc) @objc final public var bundleWithRumEnabled: Swift.Bool {
+    @_spi(objc) @objc get
+    @_spi(objc) @objc set
+  }
+  @_spi(objc) @objc final public var bundleWithTraceEnabled: Swift.Bool {
+    @_spi(objc) @objc get
+    @_spi(objc) @objc set
+  }
+  @_spi(objc) @objc final public var remoteSampleRate: Swift.Float {
+    @_spi(objc) @objc get
+    @_spi(objc) @objc set
+  }
+  @_spi(objc) @objc final public var printLogsToConsole: Swift.Bool {
+    @_spi(objc) @objc get
+    @_spi(objc) @objc set
+  }
+  @_spi(objc) @objc final public var remoteLogThreshold: DatadogLogs.objc_LogLevel {
+    @_spi(objc) @objc get
+    @_spi(objc) @objc set
+  }
+  @_spi(objc) @objc override dynamic public init()
+  #if compiler(>=5.3) && $NonescapableTypes
+  @_spi(objc) @objc public init(service: Swift.String? = nil, name: Swift.String? = nil, networkInfoEnabled: Swift.Bool = false, bundleWithRumEnabled: Swift.Bool = true, bundleWithTraceEnabled: Swift.Bool = true, remoteSampleRate: DatadogInternal.SampleRate = .maxSampleRate, remoteLogThreshold: DatadogLogs.objc_LogLevel = .debug, printLogsToConsole: Swift.Bool = false)
+  #endif
+  @_spi(objc) @objc deinit
+}
+@_spi(objc) @_hasMissingDesignatedInitializers @objc(DDLogger) @objcMembers final public class objc_Logger : ObjectiveC.NSObject {
+  @_spi(objc) @objc final public func debug(_ message: Swift.String)
+  @_spi(objc) @objc final public func debug(_ message: Swift.String, attributes: [Swift.String : Any])
+  @_spi(objc) @objc final public func debug(_ message: Swift.String, error: Foundation.NSError, attributes: [Swift.String : Any])
+  @_spi(objc) @objc final public func info(_ message: Swift.String)
+  @_spi(objc) @objc final public func info(_ message: Swift.String, attributes: [Swift.String : Any])
+  @_spi(objc) @objc final public func info(_ message: Swift.String, error: Foundation.NSError, attributes: [Swift.String : Any])
+  @_spi(objc) @objc final public func notice(_ message: Swift.String)
+  @_spi(objc) @objc final public func notice(_ message: Swift.String, attributes: [Swift.String : Any])
+  @_spi(objc) @objc final public func notice(_ message: Swift.String, error: Foundation.NSError, attributes: [Swift.String : Any])
+  @_spi(objc) @objc final public func warn(_ message: Swift.String)
+  @_spi(objc) @objc final public func warn(_ message: Swift.String, attributes: [Swift.String : Any])
+  @_spi(objc) @objc final public func warn(_ message: Swift.String, error: Foundation.NSError, attributes: [Swift.String : Any])
+  @_spi(objc) @objc final public func error(_ message: Swift.String)
+  @_spi(objc) @objc final public func error(_ message: Swift.String, attributes: [Swift.String : Any])
+  @_spi(objc) @objc final public func error(_ message: Swift.String, error: Foundation.NSError, attributes: [Swift.String : Any])
+  @_spi(objc) @objc final public func critical(_ message: Swift.String)
+  @_spi(objc) @objc final public func critical(_ message: Swift.String, attributes: [Swift.String : Any])
+  @_spi(objc) @objc final public func critical(_ message: Swift.String, error: Foundation.NSError, attributes: [Swift.String : Any])
+  @_spi(objc) @objc final public func addAttribute(forKey key: Swift.String, value: Any)
+  @_spi(objc) @objc final public func removeAttribute(forKey key: Swift.String)
+  @_spi(objc) @objc final public func addTag(withKey key: Swift.String, value: Swift.String)
+  @_spi(objc) @objc final public func removeTag(withKey key: Swift.String)
+  @_spi(objc) @objc final public func add(tag: Swift.String)
+  @_spi(objc) @objc final public func remove(tag: Swift.String)
+  @_spi(objc) @objc public static func create(with configuration: DatadogLogs.objc_LoggerConfiguration = .init()) -> DatadogLogs.objc_Logger
+  #if compiler(>=5.3) && $NonescapableTypes
+  @_spi(objc) @objc public static func create(with configuration: DatadogLogs.objc_LoggerConfiguration, instanceName: Swift.String?) -> DatadogLogs.objc_Logger
+  #endif
+  @_spi(objc) @objc deinit
+}
+@_spi(objc) extension DatadogLogs.objc_Logger {
+  #if compiler(>=5.3) && $NonescapableTypes
+  @_spi(objc) @objc final public func _internal_sync_critical(message: Swift.String, error: (any Swift.Error)?, attributes: [Swift.String : Any])
+  #endif
+}
+public enum LogLevel : Swift.Int, Swift.Codable {
+  case debug
+  case info
+  case notice
+  case warn
+  case error
+  case critical
+  #if compiler(>=5.3) && $NonescapableTypes
+  public init?(rawValue: Swift.Int)
+  #endif
+  public typealias RawValue = Swift.Int
+  public var rawValue: Swift.Int {
+    get
+  }
+}
+extension DatadogInternal.CoreLoggerLevel {
+  public init(logLevel: DatadogLogs.LogLevel)
+}
+public protocol LoggerProtocol : Swift.Sendable {
+  #if compiler(>=5.3) && $NonescapableTypes
+  func log(level: DatadogLogs.LogLevel, message: Swift.String, error: (any Swift.Error)?, attributes: [Swift.String : any Swift.Encodable]?)
+  #endif
+  func addAttribute(forKey key: DatadogInternal.AttributeKey, value: any Swift.Encodable)
+  func removeAttribute(forKey key: DatadogInternal.AttributeKey)
+  func addTag(withKey key: Swift.String, value: Swift.String)
+  func removeTag(withKey key: Swift.String)
+  func add(tag: Swift.String)
+  func remove(tag: Swift.String)
+}
+extension DatadogLogs.LoggerProtocol {
+  #if compiler(>=5.3) && $NonescapableTypes
+  public func debug(_ message: Swift.String, error: (any Swift.Error)? = nil, attributes: [DatadogInternal.AttributeKey : any Swift.Encodable]? = nil)
+  #endif
+  #if compiler(>=5.3) && $NonescapableTypes
+  public func info(_ message: Swift.String, error: (any Swift.Error)? = nil, attributes: [DatadogInternal.AttributeKey : any Swift.Encodable]? = nil)
+  #endif
+  #if compiler(>=5.3) && $NonescapableTypes
+  public func notice(_ message: Swift.String, error: (any Swift.Error)? = nil, attributes: [DatadogInternal.AttributeKey : any Swift.Encodable]? = nil)
+  #endif
+  #if compiler(>=5.3) && $NonescapableTypes
+  public func warn(_ message: Swift.String, error: (any Swift.Error)? = nil, attributes: [DatadogInternal.AttributeKey : any Swift.Encodable]? = nil)
+  #endif
+  #if compiler(>=5.3) && $NonescapableTypes
+  public func error(_ message: Swift.String, error: (any Swift.Error)? = nil, attributes: [DatadogInternal.AttributeKey : any Swift.Encodable]? = nil)
+  #endif
+  #if compiler(>=5.3) && $NonescapableTypes
+  public func critical(_ message: Swift.String, error: (any Swift.Error)? = nil, attributes: [DatadogInternal.AttributeKey : any Swift.Encodable]? = nil)
+  #endif
+}
+extension DatadogLogs.Logs : DatadogInternal.InternalExtended {
+  public typealias ExtendedType = DatadogLogs.Logs
+}
+extension DatadogInternal.InternalExtension where ExtendedType == DatadogLogs.Logs {
+  public static func isEnabled(in core: any DatadogInternal.DatadogCoreProtocol = CoreRegistry.default) -> Swift.Bool
+}
+extension DatadogLogs.LogEvent.Status : Swift.Hashable {}
+extension DatadogLogs.LogEvent.Status : Swift.RawRepresentable {}
+@_spi(objc) extension DatadogLogs.objc_LogEventStatus : Swift.Equatable {}
+@_spi(objc) extension DatadogLogs.objc_LogEventStatus : Swift.Hashable {}
+@_spi(objc) extension DatadogLogs.objc_LogEventStatus : Swift.RawRepresentable {}
+@_spi(objc) extension DatadogLogs.objc_LogEventDeviceDeviceType : Swift.Equatable {}
+@_spi(objc) extension DatadogLogs.objc_LogEventDeviceDeviceType : Swift.Hashable {}
+@_spi(objc) extension DatadogLogs.objc_LogEventDeviceDeviceType : Swift.RawRepresentable {}
+@_spi(objc) extension DatadogLogs.objc_LogEventReachability : Swift.Equatable {}
+@_spi(objc) extension DatadogLogs.objc_LogEventReachability : Swift.Hashable {}
+@_spi(objc) extension DatadogLogs.objc_LogEventReachability : Swift.RawRepresentable {}
+@_spi(objc) extension DatadogLogs.objc_LogEventInterface : Swift.Equatable {}
+@_spi(objc) extension DatadogLogs.objc_LogEventInterface : Swift.Hashable {}
+@_spi(objc) extension DatadogLogs.objc_LogEventInterface : Swift.RawRepresentable {}
+@_spi(objc) extension DatadogLogs.objc_LogEventLinkQuality : Swift.Equatable {}
+@_spi(objc) extension DatadogLogs.objc_LogEventLinkQuality : Swift.Hashable {}
+@_spi(objc) extension DatadogLogs.objc_LogEventLinkQuality : Swift.RawRepresentable {}
+@_spi(objc) extension DatadogLogs.objc_LogEventRadioAccessTechnology : Swift.Equatable {}
+@_spi(objc) extension DatadogLogs.objc_LogEventRadioAccessTechnology : Swift.Hashable {}
+@_spi(objc) extension DatadogLogs.objc_LogEventRadioAccessTechnology : Swift.RawRepresentable {}
+@_spi(objc) extension DatadogLogs.objc_LogLevel : Swift.Equatable {}
+@_spi(objc) extension DatadogLogs.objc_LogLevel : Swift.Hashable {}
+@_spi(objc) extension DatadogLogs.objc_LogLevel : Swift.RawRepresentable {}
+extension DatadogLogs.LogLevel : Swift.Equatable {}
+extension DatadogLogs.LogLevel : Swift.Hashable {}
+extension DatadogLogs.LogLevel : Swift.RawRepresentable {}

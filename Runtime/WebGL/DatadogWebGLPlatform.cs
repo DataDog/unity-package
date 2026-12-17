@@ -6,10 +6,11 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Runtime.InteropServices;
+using AOT;
+using Datadog.Unity.Core;
 using Datadog.Unity.Logs;
 using Datadog.Unity.Rum;
 using Datadog.Unity.Worker;
-using Newtonsoft.Json;
 using UnityEngine;
 using UnityEngine.Scripting;
 
@@ -19,28 +20,67 @@ using UnityEngine.Scripting;
 namespace Datadog.Unity.WebGL
 {
     [Preserve]
-    public static class DatadogInitialization
+    internal static class DatadogInitialization
     {
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        public static void InitializeDatadog()
+        private static void RegisterPlatform()
         {
-            var options = DatadogConfigurationOptions.Load();
-            if (options.Enabled)
-            {
-                var platform = new DatadogWebGLPlatform();
-                platform.Init(options);
-                DatadogSdk.InitWithPlatform(platform, options);
-            }
+            DatadogSdk.RegisterPlatform(new DatadogWebGLPlatform());
         }
     }
 
     internal class DatadogWebGLPlatform : IDatadogPlatform
     {
-        private DatadogWebGLLogs _logs = new DatadogWebGLLogs();
+        private delegate void BridgeErrorCallback(string operation, string error, string kind);
+
+        private static readonly BridgeErrorCallback _errorCallback = OnBridgeError;
+
+        private DatadogWebGLLogs _logs;
+        private DatadogWebGLRum _rum;
 
         public void Init(DatadogConfigurationOptions options)
         {
-            _logs.Init(options);
+            DDUnity_SetErrorCallback(_errorCallback);
+            _logs = DatadogWebGLLogs.IsAvailable ? new DatadogWebGLLogs() : null;
+            _rum = DatadogWebGLRum.IsAvailable ? new DatadogWebGLRum() : null;
+            if (_logs == null)
+            {
+                DatadogSdk.Instance.InternalLogger.Log(
+                    DdLogLevel.Debug,
+                    "Browser Logs SDK script is unavailable. Logs will use the no-op implementation.");
+            }
+
+            if (_rum == null)
+            {
+                DatadogSdk.Instance.InternalLogger.Log(
+                    DdLogLevel.Debug,
+                    "Browser RUM SDK script is unavailable. RUM will use the no-op implementation.");
+            }
+
+            _logs?.Init(options);
+        }
+
+        [MonoPInvokeCallback(typeof(BridgeErrorCallback))]
+        private static void OnBridgeError(string operation, string error, string kind)
+        {
+            try
+            {
+                var logger = DatadogSdk.Instance.InternalLogger;
+                logger.Log(DdLogLevel.Warn, $"Error calling {operation}: {error}");
+                logger.TelemetryError($"Error calling {operation}", error, kind);
+            }
+            catch (Exception)
+            {
+                // Managed exceptions must not escape a native callback.
+            }
+        }
+
+        [DllImport("__Internal")]
+        private static extern void DDUnity_SetErrorCallback(BridgeErrorCallback callback);
+
+        public IRumContextProvider CreateRumContextProvider()
+        {
+            return NoOpRumContextProvider.Instance;
         }
 
         public DatadogWorker CreateWorker(IInternalLogger logger)
@@ -55,13 +95,14 @@ namespace Datadog.Unity.WebGL
 
         public void SetTrackingConsent(TrackingConsent trackingConsent)
         {
-            DDCore_SetTrackingConsent(trackingConsent.ToWebValue());
+            var consent = trackingConsent.ToWebValue();
+            _logs?.SetTrackingConsent(consent);
+            _rum?.SetTrackingConsent(consent);
         }
 
         public DdLogger CreateLogger(DatadogLoggingOptions options, DatadogWorker worker)
         {
-            var innerLogger = _logs.CreateLogger(options);
-            return innerLogger;
+            return _logs != null ? _logs.CreateLogger(options) : new DdNoOpLogger();
         }
 
         public void AddLogsAttributes(Dictionary<string, object> attributes)
@@ -71,8 +112,7 @@ namespace Datadog.Unity.WebGL
                 return;
             }
 
-            var jsonAttributes = JsonConvert.SerializeObject(attributes);
-            DDLogs_AddGlobalAttributes(jsonAttributes);
+            _logs?.AddGlobalAttributes(attributes);
         }
 
         public void RemoveLogsAttribute(string key)
@@ -83,7 +123,7 @@ namespace Datadog.Unity.WebGL
                 return;
             }
 
-            DDLogs_RemoveGlobalAttribute(key);
+            _logs?.RemoveGlobalAttribute(key);
         }
 
         public void SetUserInfo(string id, string name, string email, Dictionary<string, object> extraInfo)
@@ -104,13 +144,23 @@ namespace Datadog.Unity.WebGL
                 jsonUserInfo["email"] = email;
             }
 
-            foreach (var item in extraInfo)
+            if (extraInfo != null)
             {
-                jsonUserInfo[item.Key] = item.Value;
+                foreach (var item in extraInfo)
+                {
+                    jsonUserInfo[item.Key] = item.Value;
+                }
             }
 
-            var jsonString = JsonConvert.SerializeObject(jsonUserInfo);
-            DDCore_SetUserInfo(jsonString);
+            var jsonString = DatadogJson.Serialize(jsonUserInfo);
+            _logs?.SetUserInfo(jsonString);
+            _rum?.SetUserInfo(jsonString);
+        }
+
+        public void ClearUserInfo()
+        {
+            _logs?.ClearUserInfo();
+            _rum?.ClearUserInfo();
         }
 
         public void AddUserExtraInfo(Dictionary<string, object> extraInfo)
@@ -121,19 +171,28 @@ namespace Datadog.Unity.WebGL
                 return;
             }
 
-            var jsonAttributes = JsonConvert.SerializeObject(extraInfo);
-            DDCore_SetUserProperties(jsonAttributes);
+            var jsonAttributes = DatadogJson.Serialize(extraInfo);
+            _logs?.AddUserExtraInfo(jsonAttributes);
+            _rum?.AddUserExtraInfo(jsonAttributes);
         }
 
         public IDdRumInternal InitRum(DatadogConfigurationOptions options)
         {
-            var rum = new DatadogWebGLRum();
-            rum.Init(options);
+            if (_rum == null)
+            {
+                return new DdNoOpRum();
+            }
 
-            return rum;
+            _rum.Init(options);
+            return _rum;
         }
 
         public void SendDebugTelemetry(string message)
+        {
+
+        }
+
+        public void SendDebugTelemetry(string message, IDictionary<string, object> attributes)
         {
 
         }
@@ -152,20 +211,5 @@ namespace Datadog.Unity.WebGL
         {
             return string.Empty;
         }
-
-        [DllImport("__Internal")]
-        private static extern void DDLogs_AddGlobalAttributes(string jsonAttributes);
-
-        [DllImport("__Internal")]
-        private static extern void DDLogs_RemoveGlobalAttribute(string key);
-
-        [DllImport("__Internal")]
-        private static extern void DDCore_SetUserInfo(string jsonUserInfo);
-
-        [DllImport("__Internal")]
-        private static extern void DDCore_SetUserProperties(string jsonUserInfo);
-
-        [DllImport("__Internal")]
-        private static extern void DDCore_SetTrackingConsent(string trackingConsent);
     }
 }

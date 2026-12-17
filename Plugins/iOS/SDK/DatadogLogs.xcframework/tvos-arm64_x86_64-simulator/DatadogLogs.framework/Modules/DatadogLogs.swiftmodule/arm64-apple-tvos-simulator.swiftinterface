@@ -1,0 +1,207 @@
+// swift-interface-format-version: 1.0
+// swift-compiler-version: Apple Swift version 6.2 effective-5.10 (swiftlang-6.2.0.19.9 clang-1700.3.19.1)
+// swift-module-flags: -target arm64-apple-tvos15.0-simulator -enable-objc-interop -enable-library-evolution -swift-version 5 -enforce-exclusivity=checked -O -enable-experimental-feature DebugDescriptionMacro -enable-bare-slash-regex -module-name DatadogLogs
+// swift-module-flags-ignorable: -no-verify-emitted-module-interface -formal-cxx-interoperability-mode=off -interface-compiler-version 6.2
+import DatadogInternal
+import Foundation
+import Swift
+import _Concurrency
+import _StringProcessing
+import _SwiftConcurrencyShims
+public struct Logger {
+  public struct Configuration {
+    public enum ConsoleLogFormat {
+      case short
+      case shortWith(prefix: Swift.String)
+    }
+    public var service: Swift.String?
+    public var name: Swift.String?
+    public var networkInfoEnabled: Swift.Bool
+    public var bundleWithRumEnabled: Swift.Bool
+    public var bundleWithTraceEnabled: Swift.Bool
+    public var remoteSampleRate: Swift.Float
+    public var remoteLogThreshold: DatadogLogs.LogLevel
+    public var consoleLogFormat: DatadogLogs.Logger.Configuration.ConsoleLogFormat?
+    #if compiler(>=5.3) && $NonescapableTypes
+    public init(service: Swift.String? = nil, name: Swift.String? = nil, networkInfoEnabled: Swift.Bool = false, bundleWithRumEnabled: Swift.Bool = true, bundleWithTraceEnabled: Swift.Bool = true, remoteSampleRate: Swift.Float = .maxSampleRate, remoteLogThreshold: DatadogLogs.LogLevel = .debug, consoleLogFormat: DatadogLogs.Logger.Configuration.ConsoleLogFormat? = nil)
+    #endif
+  }
+  public static func create(with configuration: DatadogLogs.Logger.Configuration = .init(), in core: any DatadogInternal.DatadogCoreProtocol = CoreRegistry.default) -> any DatadogLogs.LoggerProtocol
+}
+public enum Logs {
+  public struct Configuration {
+    public typealias EventMapper = (DatadogLogs.LogEvent) -> DatadogLogs.LogEvent?
+    public var eventMapper: DatadogLogs.Logs.Configuration.EventMapper?
+    public var customEndpoint: Foundation.URL?
+    #if compiler(>=5.3) && $NonescapableTypes
+    public init(eventMapper: DatadogLogs.Logs.Configuration.EventMapper? = nil, customEndpoint: Foundation.URL? = nil)
+    #endif
+  }
+  public static func enable(with configuration: DatadogLogs.Logs.Configuration = .init(), in core: any DatadogInternal.DatadogCoreProtocol = CoreRegistry.default)
+  public static func addAttribute(forKey key: DatadogInternal.AttributeKey, value: any Swift.Encodable, in core: any DatadogInternal.DatadogCoreProtocol = CoreRegistry.default)
+  public static func removeAttribute(forKey key: DatadogInternal.AttributeKey, in core: any DatadogInternal.DatadogCoreProtocol = CoreRegistry.default)
+}
+extension DatadogLogs.Logs {
+  public struct Attributes {
+    public static let errorFingerprint: Swift.String
+  }
+}
+extension DatadogLogs.Logs.Configuration : DatadogInternal.InternalExtended {
+  public typealias ExtendedType = DatadogLogs.Logs.Configuration
+}
+extension DatadogInternal.InternalExtension where ExtendedType == DatadogLogs.Logs.Configuration {
+  public mutating func setLogEventMapper(_ mapper: any DatadogLogs.LogEventMapper)
+}
+public protocol LogEventMapper {
+  func map(event: DatadogLogs.LogEvent, callback: @escaping (DatadogLogs.LogEvent) -> Swift.Void)
+}
+public protocol InternalLoggerProtocol {
+  #if compiler(>=5.3) && $NonescapableTypes
+  func log(level: DatadogLogs.LogLevel, message: Swift.String, errorKind: Swift.String?, errorMessage: Swift.String?, stackTrace: Swift.String?, attributes: [Swift.String : any Swift.Encodable]?)
+  #endif
+  #if compiler(>=5.3) && $NonescapableTypes
+  func critical(message: Swift.String, error: (any Swift.Error)?, attributes: [Swift.String : any Swift.Encodable]?, completionHandler: @escaping DatadogInternal.CompletionHandler)
+  #endif
+}
+extension DatadogLogs.LoggerProtocol {
+  public var _internal: any DatadogLogs.InternalLoggerProtocol {
+    get
+  }
+}
+public struct LogEvent : Swift.Encodable {
+  public enum Status : Swift.String, Swift.Encodable, Swift.CaseIterable, Swift.Equatable {
+    case debug
+    case info
+    case notice
+    case warn
+    case error
+    case critical
+    case emergency
+    #if compiler(>=5.3) && $NonescapableTypes
+    public init?(rawValue: Swift.String)
+    #endif
+    public typealias AllCases = [DatadogLogs.LogEvent.Status]
+    public typealias RawValue = Swift.String
+    nonisolated public static var allCases: [DatadogLogs.LogEvent.Status] {
+      get
+    }
+    public var rawValue: Swift.String {
+      get
+    }
+  }
+  public struct Attributes {
+    public var userAttributes: [Swift.String : any Swift.Encodable]
+  }
+  public struct Error {
+    public struct BinaryImage : Swift.Codable {
+      public let arch: Swift.String?
+      public let isSystem: Swift.Bool
+      public let loadAddress: Swift.String?
+      public let maxAddress: Swift.String?
+      public let name: Swift.String
+      public let uuid: Swift.String
+      public func encode(to encoder: any Swift.Encoder) throws
+      public init(from decoder: any Swift.Decoder) throws
+    }
+    public var kind: Swift.String?
+    public var message: Swift.String?
+    public var stack: Swift.String?
+    public var sourceType: Swift.String
+    public var fingerprint: Swift.String?
+    public var binaryImages: [DatadogLogs.LogEvent.Error.BinaryImage]?
+  }
+  public struct Dd : Swift.Codable {
+    public struct Device : Swift.Codable {
+      public let architecture: Swift.String
+      public func encode(to encoder: any Swift.Encoder) throws
+      public init(from decoder: any Swift.Decoder) throws
+    }
+    public let device: DatadogLogs.LogEvent.Dd.Device
+    public func encode(to encoder: any Swift.Encoder) throws
+    public init(from decoder: any Swift.Decoder) throws
+  }
+  public let date: Foundation.Date
+  public let status: DatadogLogs.LogEvent.Status
+  public var message: Swift.String
+  public var error: DatadogLogs.LogEvent.Error?
+  public let serviceName: Swift.String
+  public let environment: Swift.String
+  public let loggerName: Swift.String
+  public let loggerVersion: Swift.String
+  public let threadName: Swift.String?
+  public let applicationVersion: Swift.String
+  public let applicationBuildNumber: Swift.String
+  public let buildId: Swift.String?
+  public let variant: Swift.String?
+  public let dd: DatadogLogs.LogEvent.Dd
+  public let device: DatadogInternal.Device
+  public let os: DatadogInternal.OperatingSystem
+  public var userInfo: DatadogInternal.UserInfo
+  public var accountInfo: DatadogInternal.AccountInfo?
+  public let networkConnectionInfo: DatadogInternal.NetworkConnectionInfo?
+  public let mobileCarrierInfo: DatadogInternal.CarrierInfo?
+  public var attributes: DatadogLogs.LogEvent.Attributes
+  public let ddTags: Swift.String
+  public var tags: [Swift.String]?
+  public func encode(to encoder: any Swift.Encoder) throws
+}
+public enum LogLevel : Swift.Int, Swift.Codable {
+  case debug
+  case info
+  case notice
+  case warn
+  case error
+  case critical
+  #if compiler(>=5.3) && $NonescapableTypes
+  public init?(rawValue: Swift.Int)
+  #endif
+  public typealias RawValue = Swift.Int
+  public var rawValue: Swift.Int {
+    get
+  }
+}
+extension DatadogInternal.CoreLoggerLevel {
+  public init(logLevel: DatadogLogs.LogLevel)
+}
+public protocol LoggerProtocol : Swift.Sendable {
+  #if compiler(>=5.3) && $NonescapableTypes
+  func log(level: DatadogLogs.LogLevel, message: Swift.String, error: (any Swift.Error)?, attributes: [Swift.String : any Swift.Encodable]?)
+  #endif
+  func addAttribute(forKey key: DatadogInternal.AttributeKey, value: any Swift.Encodable)
+  func removeAttribute(forKey key: DatadogInternal.AttributeKey)
+  func addTag(withKey key: Swift.String, value: Swift.String)
+  func removeTag(withKey key: Swift.String)
+  func add(tag: Swift.String)
+  func remove(tag: Swift.String)
+}
+extension DatadogLogs.LoggerProtocol {
+  #if compiler(>=5.3) && $NonescapableTypes
+  public func debug(_ message: Swift.String, error: (any Swift.Error)? = nil, attributes: [DatadogInternal.AttributeKey : any Swift.Encodable]? = nil)
+  #endif
+  #if compiler(>=5.3) && $NonescapableTypes
+  public func info(_ message: Swift.String, error: (any Swift.Error)? = nil, attributes: [DatadogInternal.AttributeKey : any Swift.Encodable]? = nil)
+  #endif
+  #if compiler(>=5.3) && $NonescapableTypes
+  public func notice(_ message: Swift.String, error: (any Swift.Error)? = nil, attributes: [DatadogInternal.AttributeKey : any Swift.Encodable]? = nil)
+  #endif
+  #if compiler(>=5.3) && $NonescapableTypes
+  public func warn(_ message: Swift.String, error: (any Swift.Error)? = nil, attributes: [DatadogInternal.AttributeKey : any Swift.Encodable]? = nil)
+  #endif
+  #if compiler(>=5.3) && $NonescapableTypes
+  public func error(_ message: Swift.String, error: (any Swift.Error)? = nil, attributes: [DatadogInternal.AttributeKey : any Swift.Encodable]? = nil)
+  #endif
+  #if compiler(>=5.3) && $NonescapableTypes
+  public func critical(_ message: Swift.String, error: (any Swift.Error)? = nil, attributes: [DatadogInternal.AttributeKey : any Swift.Encodable]? = nil)
+  #endif
+}
+extension DatadogLogs.Logs : DatadogInternal.InternalExtended {
+  public typealias ExtendedType = DatadogLogs.Logs
+}
+extension DatadogInternal.InternalExtension where ExtendedType == DatadogLogs.Logs {
+  public static func isEnabled(in core: any DatadogInternal.DatadogCoreProtocol = CoreRegistry.default) -> Swift.Bool
+}
+extension DatadogLogs.LogEvent.Status : Swift.Hashable {}
+extension DatadogLogs.LogEvent.Status : Swift.RawRepresentable {}
+extension DatadogLogs.LogLevel : Swift.Equatable {}
+extension DatadogLogs.LogLevel : Swift.Hashable {}
+extension DatadogLogs.LogLevel : Swift.RawRepresentable {}

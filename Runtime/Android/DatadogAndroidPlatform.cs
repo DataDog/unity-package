@@ -20,18 +20,12 @@ using UnityEngine.Scripting;
 namespace Datadog.Unity.Android
 {
     [Preserve]
-    public static class DatadogInitialization
+    internal static class DatadogInitialization
     {
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        public static void InitializeDatadog()
+        private static void RegisterPlatform()
         {
-            var options = DatadogConfigurationOptions.Load();
-            if (options.Enabled)
-            {
-                var datadogPlatform = new DatadogAndroidPlatform();
-                datadogPlatform.Init(options);
-                DatadogSdk.InitWithPlatform(datadogPlatform, options);
-            }
+            DatadogSdk.RegisterPlatform(new DatadogAndroidPlatform());
         }
     }
 
@@ -40,9 +34,9 @@ namespace Datadog.Unity.Android
         private AndroidJavaClass _datadogClass;
         private bool _shouldTranslateCsStacks = false;
 
-        public DatadogAndroidPlatform()
+        public IRumContextProvider CreateRumContextProvider()
         {
-            _datadogClass = new AndroidJavaClass("com.datadog.android.Datadog");
+            return new DatadogAndroidRumContextProvider(_datadogClass.CallStatic<AndroidJavaObject>("getInstance"));
         }
 
         public DatadogWorker CreateWorker(IInternalLogger logger)
@@ -52,6 +46,7 @@ namespace Datadog.Unity.Android
 
         public void Init(DatadogConfigurationOptions options)
         {
+            _datadogClass = new AndroidJavaClass("com.datadog.android.Datadog");
             var applicationId = options.RumApplicationId == string.Empty ? null : options.RumApplicationId;
             SetVerbosity(options.SdkVerbosity);
 
@@ -109,7 +104,7 @@ namespace Datadog.Unity.Android
             using var logsConfigBuilder = new AndroidJavaObject("com.datadog.android.log.LogsConfiguration$Builder");
             if (options.CustomEndpoint != string.Empty)
             {
-                logsConfigBuilder.Call<AndroidJavaObject>("useCustomEndpoint", options.CustomEndpoint);
+                logsConfigBuilder.Call<AndroidJavaObject>("useCustomEndpoint", $"{options.CustomEndpoint}/api/v2/logs");
             }
 
             using var logsConfig = logsConfigBuilder.Call<AndroidJavaObject>("build");
@@ -122,7 +117,7 @@ namespace Datadog.Unity.Android
                 rumConfigBuilder.Call<AndroidJavaObject>("disableUserInteractionTracking");
                 if (options.CustomEndpoint != string.Empty)
                 {
-                    rumConfigBuilder.Call<AndroidJavaObject>("useCustomEndpoint", options.CustomEndpoint);
+                    rumConfigBuilder.Call<AndroidJavaObject>("useCustomEndpoint", $"{options.CustomEndpoint}/api/v2/rum");
                 }
 
                 rumConfigBuilder.Call<AndroidJavaObject>("useViewTrackingStrategy", new object[] { null });
@@ -131,6 +126,15 @@ namespace Datadog.Unity.Android
 
                 using var updateFrequency = DatadogConfigurationHelpers.GetVitalsUpdateFrequency(options.VitalsUpdateFrequency);
                 rumConfigBuilder.Call<AndroidJavaObject>("setVitalsUpdateFrequency", updateFrequency);
+
+                if (options.EnableTimeseries)
+                {
+                    // setTimeseriesConfiguration is @ExperimentalRumApi in dd-sdk-android, but that annotation is a
+                    // Kotlin compiler opt-in check with no bytecode/runtime enforcement, so calling it via JNI
+                    // reflection here requires no special handling.
+                    using var timeseriesConfig = DatadogConfigurationHelpers.GetTimeseriesConfiguration(options.TimeseriesTypes);
+                    rumConfigBuilder.Call<AndroidJavaObject>("setTimeseriesConfiguration", timeseriesConfig);
+                }
 
                 switch (options.TrackNonFatalAnrs)
                 {
@@ -153,14 +157,15 @@ namespace Datadog.Unity.Android
                 // known crash issues with androidx.metrics
                 internalBuilderCompanion.Call<AndroidJavaObject>("setDisableJankStats", rumConfigBuilder, true);
 
-                // Uncomment to always send Configuration telemetry
-                // var rumAdditionalConfig = new Dictionary<string, object>()
-                // {
-                //     { "_dd.telemetry.configuration_sample_rate", 100.0f }
-                // };
-                // internalBuilderCompanion.Call<AndroidJavaObject>("setAdditionalConfiguration",
-                //     rumConfigBuilder,
-                //     DatadogAndroidHelpers.DictionaryToJavaMap(rumAdditionalConfig));
+#if UNITY_INCLUDE_TESTS
+                var rumAdditionalConfig = new Dictionary<string, object>()
+                {
+                    { "_dd.telemetry.configuration_sample_rate", 100.0f }
+                };
+                internalBuilderCompanion.Call<AndroidJavaObject>("setAdditionalConfiguration",
+                    rumConfigBuilder,
+                    DatadogAndroidHelpers.DictionaryToJavaMap(rumAdditionalConfig));
+#endif
 
                 using var rumConfig = rumConfigBuilder.Call<AndroidJavaObject>("build");
                 using var rumClass = new AndroidJavaClass("com.datadog.android.rum.Rum");
@@ -188,6 +193,11 @@ namespace Datadog.Unity.Android
         {
             var javaExtraInfo = DatadogAndroidHelpers.DictionaryToJavaMap(extraInfo);
             _datadogClass.CallStatic("setUserInfo", id, name, email, javaExtraInfo);
+        }
+
+        public void ClearUserInfo()
+        {
+            _datadogClass.CallStatic("clearUserInfo");
         }
 
         public void AddUserExtraInfo(Dictionary<string, object> extraInfo)
@@ -252,6 +262,52 @@ namespace Datadog.Unity.Android
             using var proxy = GetInternalProxy();
             using AndroidJavaObject telemetry = proxy.Call<AndroidJavaObject>("get_telemetry");
             telemetry.Call("debug", message);
+        }
+
+        // The internal telemetry proxy has no attributes parameter, so this sends the same debug event the
+        // proxy sends, with attributes, to the RUM feature.
+        public void SendDebugTelemetry(string message, IDictionary<string, object> attributes)
+        {
+            var sendWithoutAttributes = false;
+            try
+            {
+                using var sdkCore = _datadogClass.CallStatic<AndroidJavaObject>("getInstance");
+                using var rumFeature = sdkCore.Call<AndroidJavaObject>("getFeature", "rum");
+                if (rumFeature == null)
+                {
+                    return;
+                }
+
+                using var javaAttributes = DatadogAndroidHelpers.DictionaryToJavaMap(attributes);
+                using var debugEvent = new AndroidJavaObject(
+                    "com.datadog.android.internal.telemetry.InternalTelemetryEvent$Log$Debug",
+                    message,
+                    javaAttributes);
+                var sendEvent = AndroidJNIHelper.GetMethodID(
+                    rumFeature.GetRawClass(), "sendEvent", "(Ljava/lang/Object;)V");
+                AndroidJNI.CallVoidMethod(
+                    rumFeature.GetRawObject(),
+                    sendEvent,
+                    AndroidJNIHelper.CreateJNIArgArray(new object[] { debugEvent }));
+
+                // Raw JNI calls leave a Java exception pending instead of throwing.
+                var exception = AndroidJNI.ExceptionOccurred();
+                if (exception != IntPtr.Zero)
+                {
+                    AndroidJNI.ExceptionClear();
+                    AndroidJNI.DeleteLocalRef(exception);
+                    sendWithoutAttributes = true;
+                }
+            }
+            catch (Exception)
+            {
+                sendWithoutAttributes = true;
+            }
+
+            if (sendWithoutAttributes)
+            {
+                SendDebugTelemetry(message);
+            }
         }
 
         public void SendErrorTelemetry(string message, string stack, string kind)
@@ -319,7 +375,7 @@ namespace Datadog.Unity.Android
             }
             catch(Exception e)
             {
-                SendErrorTelemetry("Failed to get native stack", e.StackTrace, e.GetType().ToString());
+                DatadogSdk.Instance.InternalLogger.TelemetryError("Failed to get native stack", e);
             }
 
             return resultStack;

@@ -1,0 +1,47 @@
+// swift-interface-format-version: 1.0
+// swift-compiler-version: Apple Swift version 6.2 effective-5.10 (swiftlang-6.2.0.19.9 clang-1700.3.19.1)
+// swift-module-flags: -target arm64-apple-ios15.0-simulator -enable-objc-interop -enable-library-evolution -swift-version 5 -enforce-exclusivity=checked -O -enable-experimental-feature DebugDescriptionMacro -enable-bare-slash-regex -module-name DatadogCrashReporting
+// swift-module-flags-ignorable: -no-verify-emitted-module-interface -formal-cxx-interoperability-mode=off -interface-compiler-version 6.2
+@_exported import DatadogCrashReporting
+import DatadogInternal
+import Foundation
+import Swift
+import _Concurrency
+import _StringProcessing
+import _SwiftConcurrencyShims
+@_hasMissingDesignatedInitializers final public class CrashReporting {
+  public struct Configuration {
+    public var appHangBacktraceEnabled: Swift.Bool
+    public init(appHangBacktraceEnabled: Swift.Bool = true)
+  }
+  public static func enable(in core: any DatadogInternal.DatadogCoreProtocol = CoreRegistry.default)
+  public static func enable(with configuration: DatadogCrashReporting.CrashReporting.Configuration, in core: any DatadogInternal.DatadogCoreProtocol = CoreRegistry.default)
+  public static func enable(with plugin: @autoclosure () throws -> any DatadogCrashReporting.CrashReportingPlugin, in core: any DatadogInternal.DatadogCoreProtocol = CoreRegistry.default)
+  public static func enable(with plugin: @autoclosure () throws -> any DatadogCrashReporting.CrashReportingPlugin, configuration: DatadogCrashReporting.CrashReporting.Configuration, in core: any DatadogInternal.DatadogCoreProtocol = CoreRegistry.default)
+  @objc deinit
+}
+@_inheritsConvenienceInitializers @available(swift, obsoleted: 1)
+@objc(DDCrashReporter) final public class objc_CrashReporting : ObjectiveC.NSObject {
+  @objc public static func enable()
+  @objc public static func enable(with configuration: DatadogCrashReporting.objc_CrashReportingConfiguration)
+  @objc override dynamic public init()
+  @objc deinit
+}
+@_inheritsConvenienceInitializers @available(swift, obsoleted: 1)
+@objc(DDCrashReporterConfiguration) @objcMembers final public class objc_CrashReportingConfiguration : ObjectiveC.NSObject {
+  @objc final public var appHangBacktraceEnabled: Swift.Bool {
+    @objc get
+    @objc set
+  }
+  @objc override dynamic public init()
+  @objc deinit
+}
+public protocol CrashReportingPlugin : AnyObject {
+  #if compiler(>=5.3) && $NonescapableTypes
+  func readPendingCrashReport(completion: @escaping (DatadogInternal.DDCrashReport?) -> Swift.Bool)
+  #endif
+  func inject(context: Foundation.Data)
+  #if compiler(>=5.3) && $NonescapableTypes
+  var backtraceReporter: (any DatadogInternal.BacktraceReporting)? { get }
+  #endif
+}
