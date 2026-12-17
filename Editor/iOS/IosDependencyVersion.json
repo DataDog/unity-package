@@ -1,0 +1,18 @@
+{
+  "version": "3.23.0",
+  "artifacts": {
+    "ios": {
+      "name": "Datadog.xcframework.zip",
+      "sha256": "55f40e2b80e18cba90cbf55c99823bfc1888c167f1b5dbda92acd809c3be3caf",
+      "destination": "Plugins/iOS/SDK",
+      "strip_prefix": "Datadog.xcframework",
+      "files": {
+        "DatadogCore.xcframework": "DatadogCore.xcframework",
+        "DatadogInternal.xcframework": "DatadogInternal.xcframework",
+        "DatadogLogs.xcframework": "DatadogLogs.xcframework",
+        "DatadogRUM.xcframework": "DatadogRUM.xcframework",
+        "DatadogCrashReporting.xcframework": "DatadogCrashReporting.xcframework"
+      }
+    }
+  }
+}

@@ -1,0 +1,11 @@
+framework module DatadogRUM {
+  umbrella header "DatadogRUM.h"
+  export *
+
+  module * { export * }
+}
+
+module DatadogRUM.Swift {
+  header "DatadogRUM-Swift.h"
+  requires objc
+}

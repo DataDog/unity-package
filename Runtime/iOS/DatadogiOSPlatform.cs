@@ -11,7 +11,6 @@ using Datadog.Unity.Core;
 using Datadog.Unity.Logs;
 using Datadog.Unity.Rum;
 using Datadog.Unity.Worker;
-using Newtonsoft.Json;
 using UnityEngine;
 using UnityEngine.Scripting;
 
@@ -21,18 +20,12 @@ using UnityEngine.Scripting;
 namespace Datadog.Unity.iOS
 {
     [Preserve]
-    public static class DatadogInitialization
+    internal static class DatadogInitialization
     {
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        public static void InitializeDatadog()
+        private static void RegisterPlatform()
         {
-            var options = DatadogConfigurationOptions.Load();
-            if (options.Enabled)
-            {
-                var platform = new DatadogiOSPlatform();
-                platform.Init(options);
-                DatadogSdk.InitWithPlatform(platform, options);
-            }
+            DatadogSdk.RegisterPlatform(new DatadogiOSPlatform());
         }
     }
 
@@ -43,16 +36,60 @@ namespace Datadog.Unity.iOS
 
         public void Init(DatadogConfigurationOptions options)
         {
-            Datadog_UpdateTelemetryConfiguration(Application.unityVersion);
+            var includeTestAssemblies = 0;
+#if UNITY_INCLUDE_TESTS
+            includeTestAssemblies = 1;
+#endif
+            Span<byte> errorBuffer = stackalloc byte[1024];
+            var initialized = Datadog_Initialize(SerializeConfiguration(options), Application.buildGUID,
+                DatadogSdk.SdkVersion, Application.unityVersion, includeTestAssemblies, ref errorBuffer[0], errorBuffer.Length, out var errorLength);
+            if (initialized == 0)
+            {
+                var message = Encoding.UTF8.GetString(errorBuffer.Slice(0, errorLength));
+                throw new InvalidOperationException(string.IsNullOrEmpty(message)
+                    ? "Datadog SDK initialization failed."
+                    : message);
+            }
 
             // Debug builds have full file / line info and should not be translated, and if you're not outputting symbols
             // there will be no way to perform the translation, so avoid it.
             _shouldTranslateCsStacks = options.OutputSymbols && options.PerformNativeStackMapping && !Debug.isDebugBuild;
         }
 
+        private static string SerializeConfiguration(DatadogConfigurationOptions options)
+        {
+            var configuration = new InitializationOptions
+            {
+                ClientToken = options.ClientToken ?? string.Empty,
+                Env = options.Env,
+                ServiceName = options.ServiceName,
+                Site = options.Site,
+                SdkVerbosity = options.SdkVerbosity,
+                CustomEndpoint = options.CustomEndpoint,
+                BatchSize = options.BatchSize,
+                UploadFrequency = options.UploadFrequency,
+                BatchProcessingLevel = options.BatchProcessingLevel,
+                CrashReportingEnabled = options.CrashReportingEnabled,
+                RumEnabled = options.RumEnabled,
+                RumApplicationId = options.RumApplicationId ?? string.Empty,
+                VitalsUpdateFrequency = options.VitalsUpdateFrequency,
+                SessionSampleRate = options.SessionSampleRate,
+                TelemetrySampleRate = options.TelemetrySampleRate,
+                NonFatalAppHangThreshold = options.RumEnabled && options.TrackNonFatalAppHangs ? options.NonFatalAppHangThreshold : (float?)null,
+                EnableTimeseries = options.EnableTimeseries,
+                TimeseriesTypes = options.TimeseriesTypes,
+            };
+            return DatadogJson.Serialize(configuration);
+        }
+
         public DatadogWorker CreateWorker(IInternalLogger logger)
         {
             return new ThreadedWorker(logger);
+        }
+
+        public IRumContextProvider CreateRumContextProvider()
+        {
+            return new DatadogiOSRumContextProvider();
         }
 
         public void SetVerbosity(CoreLoggerLevel logLevel)
@@ -62,8 +99,13 @@ namespace Datadog.Unity.iOS
 
         public void SetUserInfo(string id, string name, string email, Dictionary<string, object> extraInfo)
         {
-            var jsonAttributes = extraInfo != null ? JsonConvert.SerializeObject(extraInfo) : null;
+            var jsonAttributes = extraInfo != null ? DatadogJson.Serialize(extraInfo) : null;
             Datadog_SetUserInfo(id, name, email, jsonAttributes);
+        }
+
+        public void ClearUserInfo()
+        {
+            Datadog_ClearUserInfo();
         }
 
         public void AddUserExtraInfo(Dictionary<string, object> extraInfo)
@@ -74,7 +116,7 @@ namespace Datadog.Unity.iOS
                 return;
             }
 
-            var jsonAttributes = JsonConvert.SerializeObject(extraInfo);
+            var jsonAttributes = DatadogJson.Serialize(extraInfo);
             Datadog_AddUserExtraInfo(jsonAttributes);
         }
 
@@ -97,7 +139,7 @@ namespace Datadog.Unity.iOS
                 return;
             }
 
-            var jsonAttributes = JsonConvert.SerializeObject(attributes);
+            var jsonAttributes = DatadogJson.Serialize(attributes);
             Datadog_AddLogsAttributes(jsonAttributes);
         }
 
@@ -120,6 +162,12 @@ namespace Datadog.Unity.iOS
         public void SendDebugTelemetry(string message)
         {
             Datadog_SendDebugTelemetry(message);
+        }
+
+        public void SendDebugTelemetry(string message, IDictionary<string, object> attributes)
+        {
+            var jsonAttributes = DatadogJson.Serialize(attributes);
+            Datadog_SendDebugTelemetryWithAttributes(message, jsonAttributes);
         }
 
         public void SendErrorTelemetry(string message, string stack, string kind)
@@ -198,7 +246,7 @@ namespace Datadog.Unity.iOS
             }
             catch (Exception e)
             {
-                SendErrorTelemetry("Failed to get native stack", e.StackTrace, e.GetType().ToString());
+                DatadogSdk.Instance.InternalLogger.TelemetryError("Failed to get native stack", e);
             }
 
             return resultStack;
@@ -221,6 +269,9 @@ namespace Datadog.Unity.iOS
         private static extern void Datadog_SetTrackingConsent(int trackingConsent);
 
         [DllImport("__Internal")]
+        private static extern void Datadog_ClearUserInfo();
+
+        [DllImport("__Internal")]
         private static extern void Datadog_SetUserInfo(string id, string name, string email, string extraInfo);
 
         [DllImport("__Internal")]
@@ -236,15 +287,78 @@ namespace Datadog.Unity.iOS
         private static extern void Datadog_SendDebugTelemetry(string message);
 
         [DllImport("__Internal")]
+        private static extern void Datadog_SendDebugTelemetryWithAttributes(string message, string attributes);
+
+        [DllImport("__Internal")]
         private static extern void Datadog_SendErrorTelemetry(string message, string stack, string kind);
 
         [DllImport("__Internal")]
         private static extern void Datadog_ClearAllData();
 
         [DllImport("__Internal")]
-        private static extern void Datadog_UpdateTelemetryConfiguration(string unityVersion);
+        private static extern int Datadog_Initialize(string options, string buildId, string sdkVersion,
+            string unityVersion, int includeTestAssemblies, ref byte errorBuffer, int errorCapacity,
+            out int errorLength);
 
         [DllImport("__Internal")]
         private static extern long Datadog_FindImageLoadAddress(string uuid);
+
+        [Preserve]
+        private class InitializationOptions
+        {
+            [Preserve]
+            public string ClientToken { get; set; }
+
+            [Preserve]
+            public string Env { get; set; }
+
+            [Preserve]
+            public string ServiceName { get; set; }
+
+            [Preserve]
+            public DatadogSite Site { get; set; }
+
+            [Preserve]
+            public CoreLoggerLevel SdkVerbosity { get; set; }
+
+            [Preserve]
+            public string CustomEndpoint { get; set; }
+
+            [Preserve]
+            public BatchSize BatchSize { get; set; }
+
+            [Preserve]
+            public UploadFrequency UploadFrequency { get; set; }
+
+            [Preserve]
+            public BatchProcessingLevel BatchProcessingLevel { get; set; }
+
+            [Preserve]
+            public bool CrashReportingEnabled { get; set; }
+
+            [Preserve]
+            public bool RumEnabled { get; set; }
+
+            [Preserve]
+            public string RumApplicationId { get; set; }
+
+            [Preserve]
+            public VitalsUpdateFrequency VitalsUpdateFrequency { get; set; }
+
+            [Preserve]
+            public float SessionSampleRate { get; set; }
+
+            [Preserve]
+            public float TelemetrySampleRate { get; set; }
+
+            [Preserve]
+            public float? NonFatalAppHangThreshold { get; set; }
+
+            [Preserve]
+            public bool EnableTimeseries { get; set; }
+
+            [Preserve]
+            public TimeseriesTypes TimeseriesTypes { get; set; }
+        }
     }
 }

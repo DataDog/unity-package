@@ -77,9 +77,9 @@ func DatadogRum_AddError(message: CString?, source: CString?, type: CString?, st
 @_cdecl("DatadogRum_StartResource")
 func DatadogRum_StartResource(key: CString?, httpMethod: CString?, url: CString, attributes: CString?) {
     if let key = decodeCString(cString: key),
-       let httpMethod = decodeHttpMethod(fromCString: httpMethod),
        let url = decodeCString(cString: url) {
 
+        let httpMethod = decodeHttpMethod(fromCString: httpMethod)
         let decodedAttributes = decodeJsonAttributes(fromCString: attributes)
 
         RUMMonitor.shared().startResource(resourceKey: key, httpMethod: httpMethod, urlString: url, attributes: decodedAttributes)
@@ -87,15 +87,25 @@ func DatadogRum_StartResource(key: CString?, httpMethod: CString?, url: CString,
 }
 
 @_cdecl("DatadogRum_StopResource")
-func DatadogRum_StopResource(key: CString?, resourceType: CString?, statusCode: Int,
+func DatadogRum_StopResource(key: CString?, resourceType: CString?, statusCode: Int32,
                                     size: Int64, attributes: CString?) {
     if let key = decodeCString(cString: key),
        let resourceType = decodeResourceType(fromCString: resourceType) {
 
-        let decodedAttributes = decodeJsonAttributes(fromCString: attributes)
+        var decodedAttributes = decodeJsonAttributes(fromCString: attributes)
+
+        // The native SDK reads captured headers as plain `[String: String]` values, but `decodeJsonAttributes` wraps
+        // nested JSON objects, which the native SDK cannot decode. Pass the header maps through unwrapped.
+        if let rawAttributes = decodeJsonCString(cString: attributes) {
+            for key in ["_dd.request_headers", "_dd.response_headers"] {
+                if let headers = rawAttributes[key] as? [String: String] {
+                    decodedAttributes[key] = headers
+                }
+            }
+        }
 
         // Using -1 as a special value to mean nil, as passing optional ints in C# is difficult.
-        let statusCode = statusCode == -1 ? nil : statusCode
+        let statusCode = statusCode == -1 ? nil : Int(statusCode)
         let size = size == -1 ? nil : size;
 
         RUMMonitor.shared().stopResource(resourceKey: key, statusCode: statusCode, kind: resourceType, size: size, attributes: decodedAttributes)
@@ -103,15 +113,16 @@ func DatadogRum_StopResource(key: CString?, resourceType: CString?, statusCode: 
 }
 
 @_cdecl("DatadogRum_StopResourceWithError")
-func DatadogRum_StopResourceWithError(key: CString?, errorType: CString?, errorMessage: CString?, attributes: CString?) {
+func DatadogRum_StopResourceWithError(key: CString?, errorType: CString?, errorMessage: CString?, stack: CString?, attributes: CString?) {
     if let key = decodeCString(cString: key),
        let errorMessage = decodeCString(cString: errorMessage) {
 
         let errorType = decodeCString(cString: errorType)
+        let stack = decodeCString(cString: stack)
 
         let decodedAttributes = decodeJsonAttributes(fromCString: attributes)
 
-        RUMMonitor.shared().stopResourceWithError(resourceKey: key, message: errorMessage, type: errorType, response: nil, attributes: decodedAttributes)
+        RUMMonitor.shared().stopResourceWithError(resourceKey: key, message: errorMessage, type: errorType, stack: stack, response: nil, attributes: decodedAttributes)
     }
 }
 
@@ -155,6 +166,7 @@ func decodeUserActionType(fromCStirng cStirng: CString?) -> RUMActionType? {
     case "Scroll": return .scroll
     case "Swipe": return .swipe
     case "Custom": return .custom
+    case "Click": return .click
     default:
         return nil
     }
@@ -176,20 +188,18 @@ func decodeErrorSource(fromCString cString: CString?) -> RUMErrorSource? {
     }
 }
 
-func decodeHttpMethod(fromCString cString: CString?) -> RUMMethod? {
-    guard let httpMethodString = decodeCString(cString: cString) else {
-        return nil
-    }
-
-    switch httpMethodString {
-    case "Post": return .post
-    case "Get": return .get
-    case "Head": return .head
-    case "Put": return .put
-    case "Delete": return .delete
-    case "Patch": return .patch
-    default:
-        return nil
+func decodeHttpMethod(fromCString cString: CString?) -> RUMMethod {
+    switch decodeCString(cString: cString)?.uppercased() {
+    case "POST": return .post
+    case "GET": return .get
+    case "HEAD": return .head
+    case "PUT": return .put
+    case "DELETE": return .delete
+    case "PATCH": return .patch
+    case "CONNECT": return .connect
+    case "OPTIONS": return .options
+    case "TRACE": return .trace
+    default: return .get
     }
 }
 

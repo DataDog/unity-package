@@ -1,0 +1,405 @@
+// swift-interface-format-version: 1.0
+// swift-compiler-version: Apple Swift version 6.2 effective-5.10 (swiftlang-6.2.0.19.9 clang-1700.3.19.1)
+// swift-module-flags: -target arm64e-apple-ios15.0 -enable-objc-interop -enable-library-evolution -swift-version 5 -enforce-exclusivity=checked -O -enable-experimental-feature DebugDescriptionMacro -enable-bare-slash-regex -module-name DatadogCore
+// swift-module-flags-ignorable: -no-verify-emitted-module-interface -formal-cxx-interoperability-mode=off -interface-compiler-version 6.2
+import CommonCrypto
+import CoreTelephony
+@_exported import DatadogCore
+@_spi(Internal) @_spi(objc) import DatadogInternal
+@_exported @_spi(Internal) @_spi(objc) import DatadogInternal/*.B3HTTPHeadersWriter*/
+@_exported @_spi(Internal) @_spi(objc) import DatadogInternal/*.CoreRegistry*/
+@_exported @_spi(Internal) @_spi(objc) import DatadogInternal/*.DatadogCoreProtocol*/
+@_exported @_spi(Internal) @_spi(objc) import DatadogInternal/*.HTTPHeadersWriter*/
+@_exported @_spi(Internal) @_spi(objc) import DatadogInternal/*.TrackingConsent*/
+@_exported @_spi(Internal) @_spi(objc) import DatadogInternal/*.W3CHTTPHeadersWriter*/
+import Foundation
+import Network
+import Swift
+import UIKit
+import _Concurrency
+import _StringProcessing
+import _SwiftConcurrencyShims
+@_spi(objc) @objc(DDURLSessionInstrumentationConfiguration) @objcMembers final public class objc_URLSessionInstrumentationConfiguration : ObjectiveC.NSObject {
+  @_spi(objc) @objc public init(delegateClass: any Foundation.URLSessionDataDelegate.Type)
+  @_spi(objc) @objc final public func setFirstPartyHostsTracing(_ firstPartyHostsTracing: DatadogCore.objc_URLSessionInstrumentationFirstPartyHostsTracing)
+  @_spi(objc) @objc final public var delegateClass: any Foundation.URLSessionDataDelegate.Type {
+    @_spi(objc) @objc get
+    @_spi(objc) @objc set
+  }
+  @_spi(objc) @objc deinit
+}
+@_spi(objc) @objc(DDURLSessionInstrumentationFirstPartyHostsTracing) @objcMembers final public class objc_URLSessionInstrumentationFirstPartyHostsTracing : ObjectiveC.NSObject {
+  @_spi(objc) @objc public init(hostsWithHeaderTypes: [Swift.String : Swift.Set<DatadogInternal.objc_TracingHeaderType>])
+  @_spi(objc) @objc public init(hosts: Swift.Set<Swift.String>)
+  @_spi(objc) @objc deinit
+}
+@_spi(objc) @_inheritsConvenienceInitializers @objc(DDURLSessionInstrumentation) @objcMembers final public class objc_URLSessionInstrumentation : ObjectiveC.NSObject {
+  @_spi(objc) @objc public static func enableDurationBreakdown(with configuration: DatadogCore.objc_URLSessionInstrumentationConfiguration)
+  #if compiler(>=5.3) && $NonescapableTypes
+  @_spi(objc) @objc public static func enableDurationBreakdown(with configuration: DatadogCore.objc_URLSessionInstrumentationConfiguration, instanceName: Swift.String?)
+  #endif
+  @_spi(objc) @objc @available(*, deprecated, renamed: "enableDurationBreakdown(with:)", message: "Use enableDurationBreakdown(with:) instead.")
+  public static func enable(configuration: DatadogCore.objc_URLSessionInstrumentationConfiguration)
+  #if compiler(>=5.3) && $NonescapableTypes
+  @_spi(objc) @objc @available(*, deprecated, renamed: "enableDurationBreakdown(with:instanceName:)", message: "Use enableDurationBreakdown(with:instanceName:) instead.")
+  public static func enable(configuration: DatadogCore.objc_URLSessionInstrumentationConfiguration, instanceName: Swift.String?)
+  #endif
+  @_spi(objc) @objc public static func disable(delegateClass: any Foundation.URLSessionDataDelegate.Type)
+  #if compiler(>=5.3) && $NonescapableTypes
+  @_spi(objc) @objc public static func disable(delegateClass: any Foundation.URLSessionDataDelegate.Type, instanceName: Swift.String?)
+  #endif
+  @_spi(objc) @objc override dynamic public init()
+  @_spi(objc) @objc deinit
+}
+extension DatadogCore.Datadog : DatadogInternal.InternalExtended {
+  public typealias ExtendedType = DatadogCore.Datadog
+}
+extension DatadogInternal.InternalExtension where ExtendedType == DatadogCore.Datadog {
+  public static var telemetry: DatadogCore._TelemetryProxy {
+    get
+  }
+  public static func set(customVersion: Swift.String)
+}
+public struct _TelemetryProxy {
+  public func debug(id: Swift.String, message: Swift.String)
+  #if compiler(>=5.3) && $NonescapableTypes
+  public func error(id: Swift.String, message: Swift.String, kind: Swift.String?, stack: Swift.String?)
+  #endif
+}
+extension DatadogCore.Datadog.Configuration : DatadogInternal.InternalExtended {
+  public typealias ExtendedType = DatadogCore.Datadog.Configuration
+}
+extension DatadogInternal.InternalExtension where ExtendedType == DatadogCore.Datadog.Configuration {
+  public var additionalConfiguration: [Swift.String : Any] {
+    get
+    set
+  }
+}
+public let DatadogNTPServers: [Swift.String]
+public protocol ServerDateProvider {
+  func synchronize(update: @escaping (Foundation.TimeInterval) -> Swift.Void)
+}
+@_spi(Internal) @_inheritsConvenienceInitializers @objc(DDCrossPlatformExtension) @objcMembers final public class CrossPlatformExtension : ObjectiveC.NSObject {
+  #if compiler(>=5.3) && $NonescapableTypes
+  @_spi(Internal) @objc public static func subscribe(toSharedContext: @escaping (DatadogCore.SharedContext?) -> Swift.Void)
+  #endif
+  @_spi(Internal) @objc public static func unsubscribeFromSharedContext()
+  @_spi(Internal) @objc override dynamic public init()
+  @_spi(Internal) @objc deinit
+}
+public protocol DataEncryption {
+  func encrypt(data: Foundation.Data) throws -> Foundation.Data
+  func decrypt(data: Foundation.Data) throws -> Foundation.Data
+}
+extension DatadogCore.Datadog {
+  public struct Configuration {
+    public enum BatchSize : Swift.CaseIterable {
+      case small
+      case medium
+      case large
+      public static func == (a: DatadogCore.Datadog.Configuration.BatchSize, b: DatadogCore.Datadog.Configuration.BatchSize) -> Swift.Bool
+      public typealias AllCases = [DatadogCore.Datadog.Configuration.BatchSize]
+      nonisolated public static var allCases: [DatadogCore.Datadog.Configuration.BatchSize] {
+        get
+      }
+      public func hash(into hasher: inout Swift.Hasher)
+      public var hashValue: Swift.Int {
+        get
+      }
+    }
+    public enum UploadFrequency : Swift.CaseIterable {
+      case frequent
+      case average
+      case rare
+      public static func == (a: DatadogCore.Datadog.Configuration.UploadFrequency, b: DatadogCore.Datadog.Configuration.UploadFrequency) -> Swift.Bool
+      public typealias AllCases = [DatadogCore.Datadog.Configuration.UploadFrequency]
+      nonisolated public static var allCases: [DatadogCore.Datadog.Configuration.UploadFrequency] {
+        get
+      }
+      public func hash(into hasher: inout Swift.Hasher)
+      public var hashValue: Swift.Int {
+        get
+      }
+    }
+    public enum BatchProcessingLevel : Swift.CaseIterable {
+      case low
+      case medium
+      case high
+      public static func == (a: DatadogCore.Datadog.Configuration.BatchProcessingLevel, b: DatadogCore.Datadog.Configuration.BatchProcessingLevel) -> Swift.Bool
+      public typealias AllCases = [DatadogCore.Datadog.Configuration.BatchProcessingLevel]
+      nonisolated public static var allCases: [DatadogCore.Datadog.Configuration.BatchProcessingLevel] {
+        get
+      }
+      public func hash(into hasher: inout Swift.Hasher)
+      public var hashValue: Swift.Int {
+        get
+      }
+    }
+    public var clientToken: Swift.String
+    public var env: Swift.String
+    public var site: DatadogInternal.DatadogSite
+    public var service: Swift.String?
+    public var version: Swift.String?
+    public var batchSize: DatadogCore.Datadog.Configuration.BatchSize
+    public var uploadFrequency: DatadogCore.Datadog.Configuration.UploadFrequency
+    public var proxyConfiguration: [Swift.AnyHashable : Any]?
+    public var encryption: (any DatadogCore.DataEncryption)?
+    public var serverDateProvider: any DatadogCore.ServerDateProvider
+    public var bundle: Foundation.Bundle
+    public var batchProcessingLevel: DatadogCore.Datadog.Configuration.BatchProcessingLevel
+    public var backgroundTasksEnabled: Swift.Bool
+    public struct RemoteConfiguration {
+      public var id: Swift.String
+      public var customURL: Foundation.URL?
+      #if compiler(>=5.3) && $NonescapableTypes
+      public init(id: Swift.String, customURL: Foundation.URL? = nil)
+      #endif
+    }
+    public var remoteConfiguration: DatadogCore.Datadog.Configuration.RemoteConfiguration?
+    #if compiler(>=5.3) && $NonescapableTypes
+    public init(clientToken: Swift.String, env: Swift.String, site: DatadogInternal.DatadogSite = .us1, service: Swift.String? = nil, version: Swift.String? = nil, bundle: Foundation.Bundle = .main, batchSize: DatadogCore.Datadog.Configuration.BatchSize = .medium, uploadFrequency: DatadogCore.Datadog.Configuration.UploadFrequency = .average, proxyConfiguration: [Swift.AnyHashable : Any]? = nil, encryption: (any DatadogCore.DataEncryption)? = nil, serverDateProvider: (any DatadogCore.ServerDateProvider)? = nil, batchProcessingLevel: DatadogCore.Datadog.Configuration.BatchProcessingLevel = .medium, backgroundTasksEnabled: Swift.Bool = false, remoteConfiguration: DatadogCore.Datadog.Configuration.RemoteConfiguration? = nil)
+    #endif
+  }
+}
+public enum Datadog {
+  #if compiler(>=5.3) && $NonescapableTypes
+  public static var verbosityLevel: DatadogInternal.CoreLoggerLevel? {
+    get
+    set
+  }
+  #endif
+  public static func isInitialized(instanceName name: Swift.String = CoreRegistry.defaultInstanceName) -> Swift.Bool
+  public static func sdkInstance(named name: Swift.String) -> any DatadogInternal.DatadogCoreProtocol
+  #if compiler(>=5.3) && $NonescapableTypes
+  public static func setUserInfo(id: Swift.String, name: Swift.String? = nil, email: Swift.String? = nil, extraInfo: [DatadogInternal.AttributeKey : any Swift.Encodable] = [:], in core: any DatadogInternal.DatadogCoreProtocol = CoreRegistry.default)
+  #endif
+  #if compiler(>=5.3) && $NonescapableTypes
+  public static func addUserExtraInfo(_ extraInfo: [DatadogInternal.AttributeKey : (any Swift.Encodable)?], in core: any DatadogInternal.DatadogCoreProtocol = CoreRegistry.default)
+  #endif
+  public static func clearUserInfo(in core: any DatadogInternal.DatadogCoreProtocol = CoreRegistry.default)
+  #if compiler(>=5.3) && $NonescapableTypes
+  public static func setAccountInfo(id: Swift.String, name: Swift.String? = nil, extraInfo: [DatadogInternal.AttributeKey : any Swift.Encodable] = [:], in core: any DatadogInternal.DatadogCoreProtocol = CoreRegistry.default)
+  #endif
+  #if compiler(>=5.3) && $NonescapableTypes
+  public static func addAccountExtraInfo(_ extraInfo: [DatadogInternal.AttributeKey : (any Swift.Encodable)?], in core: any DatadogInternal.DatadogCoreProtocol = CoreRegistry.default)
+  #endif
+  public static func clearAccountInfo(in core: any DatadogInternal.DatadogCoreProtocol = CoreRegistry.default)
+  public static func set(trackingConsent: DatadogInternal.TrackingConsent, in core: any DatadogInternal.DatadogCoreProtocol = CoreRegistry.default)
+  public static func clearAllData(in core: any DatadogInternal.DatadogCoreProtocol = CoreRegistry.default)
+  public static func stopInstance(named instanceName: Swift.String = CoreRegistry.defaultInstanceName)
+  @discardableResult
+  public static func initialize(with configuration: DatadogCore.Datadog.Configuration, trackingConsent: DatadogInternal.TrackingConsent, instanceName: Swift.String = CoreRegistry.defaultInstanceName) -> any DatadogInternal.DatadogCoreProtocol
+}
+@_spi(Internal) extension DatadogCore.Datadog {
+  @_spi(Internal) public static func flush(instanceName: Swift.String = CoreRegistry.defaultInstanceName)
+}
+@_spi(objc) @_hasMissingDesignatedInitializers @objc(DDTrackingConsent) @objcMembers final public class objc_TrackingConsent : ObjectiveC.NSObject {
+  @_spi(objc) @objc public static func granted() -> DatadogCore.objc_TrackingConsent
+  @_spi(objc) @objc public static func notGranted() -> DatadogCore.objc_TrackingConsent
+  @_spi(objc) @objc public static func pending() -> DatadogCore.objc_TrackingConsent
+  @_spi(objc) @objc deinit
+}
+@_spi(objc) @_inheritsConvenienceInitializers @objc(DDDatadog) @objcMembers final public class objc_Datadog : ObjectiveC.NSObject {
+  @_spi(objc) @objc public static func initialize(configuration: DatadogCore.objc_Configuration, trackingConsent: DatadogCore.objc_TrackingConsent)
+  @_spi(objc) @objc public static func initialize(configuration: DatadogCore.objc_Configuration, trackingConsent: DatadogCore.objc_TrackingConsent, instanceName: Swift.String)
+  @_spi(objc) @objc public static func setVerbosityLevel(_ verbosityLevel: DatadogInternal.objc_CoreLoggerLevel)
+  @_spi(objc) @objc public static func verbosityLevel() -> DatadogInternal.objc_CoreLoggerLevel
+  #if compiler(>=5.3) && $NonescapableTypes
+  @_spi(objc) @objc public static func setUserInfo(userId: Swift.String, name: Swift.String? = nil, email: Swift.String? = nil, extraInfo: [Swift.String : Any] = [:])
+  #endif
+  #if compiler(>=5.3) && $NonescapableTypes
+  @_spi(objc) @objc public static func setUserInfo(userId: Swift.String, instanceName: Swift.String?, name: Swift.String? = nil, email: Swift.String? = nil, extraInfo: [Swift.String : Any] = [:])
+  #endif
+  @_spi(objc) @objc public static func clearUserInfo()
+  #if compiler(>=5.3) && $NonescapableTypes
+  @_spi(objc) @objc public static func clearUserInfo(instanceName: Swift.String?)
+  #endif
+  @_spi(objc) @objc public static func addUserExtraInfo(_ extraInfo: [Swift.String : Any])
+  #if compiler(>=5.3) && $NonescapableTypes
+  @_spi(objc) @objc public static func addUserExtraInfo(_ extraInfo: [Swift.String : Any], instanceName: Swift.String?)
+  #endif
+  #if compiler(>=5.3) && $NonescapableTypes
+  @_spi(objc) @objc public static func setAccountInfo(accountId: Swift.String, name: Swift.String? = nil, extraInfo: [Swift.String : Any] = [:])
+  #endif
+  #if compiler(>=5.3) && $NonescapableTypes
+  @_spi(objc) @objc public static func setAccountInfo(accountId: Swift.String, instanceName: Swift.String?, name: Swift.String? = nil, extraInfo: [Swift.String : Any] = [:])
+  #endif
+  @_spi(objc) @objc public static func addAccountExtraInfo(_ extraInfo: [Swift.String : Any])
+  #if compiler(>=5.3) && $NonescapableTypes
+  @_spi(objc) @objc public static func addAccountExtraInfo(_ extraInfo: [Swift.String : Any], instanceName: Swift.String?)
+  #endif
+  @_spi(objc) @objc public static func clearAccountInfo()
+  #if compiler(>=5.3) && $NonescapableTypes
+  @_spi(objc) @objc public static func clearAccountInfo(instanceName: Swift.String?)
+  #endif
+  @_spi(objc) @objc public static func setTrackingConsent(consent: DatadogCore.objc_TrackingConsent)
+  #if compiler(>=5.3) && $NonescapableTypes
+  @_spi(objc) @objc public static func setTrackingConsent(consent: DatadogCore.objc_TrackingConsent, instanceName: Swift.String?)
+  #endif
+  @_spi(objc) @objc public static func isInitialized() -> Swift.Bool
+  #if compiler(>=5.3) && $NonescapableTypes
+  @_spi(objc) @objc public static func isInitialized(instanceName: Swift.String?) -> Swift.Bool
+  #endif
+  @_spi(objc) @objc public static func stopInstance()
+  #if compiler(>=5.3) && $NonescapableTypes
+  @_spi(objc) @objc public static func stopInstance(instanceName: Swift.String?)
+  #endif
+  @_spi(objc) @objc public static func clearAllData()
+  #if compiler(>=5.3) && $NonescapableTypes
+  @_spi(objc) @objc public static func clearAllData(instanceName: Swift.String?)
+  #endif
+  @_spi(objc) @objc override dynamic public init()
+  @_spi(objc) @objc deinit
+}
+@_spi(objc) @_hasMissingDesignatedInitializers @objc(DDSite) @objcMembers final public class objc_DatadogSite : ObjectiveC.NSObject {
+  @_spi(objc) @objc public static func us1() -> DatadogCore.objc_DatadogSite
+  @_spi(objc) @objc public static func us3() -> DatadogCore.objc_DatadogSite
+  @_spi(objc) @objc public static func us5() -> DatadogCore.objc_DatadogSite
+  @_spi(objc) @objc public static func eu1() -> DatadogCore.objc_DatadogSite
+  @_spi(objc) @objc public static func ap1() -> DatadogCore.objc_DatadogSite
+  @_spi(objc) @objc public static func ap2() -> DatadogCore.objc_DatadogSite
+  @_spi(objc) @objc public static func uk1() -> DatadogCore.objc_DatadogSite
+  @_spi(objc) @objc public static func us1_fed() -> DatadogCore.objc_DatadogSite
+  @_spi(objc) @objc public static func us2_fed() -> DatadogCore.objc_DatadogSite
+  @_spi(objc) @objc deinit
+}
+@_spi(objc) @objc(DDBatchSize) public enum objc_BatchSize : Swift.Int {
+  @_spi(objc) case small
+  @_spi(objc) case medium
+  @_spi(objc) case large
+  #if compiler(>=5.3) && $NonescapableTypes
+  @_spi(objc) public init?(rawValue: Swift.Int)
+  #endif
+  @_spi(objc) public typealias RawValue = Swift.Int
+  @_spi(objc) public var rawValue: Swift.Int {
+    @_spi(objc) get
+  }
+}
+@_spi(objc) @objc(DDUploadFrequency) public enum objc_UploadFrequency : Swift.Int {
+  @_spi(objc) case frequent
+  @_spi(objc) case average
+  @_spi(objc) case rare
+  #if compiler(>=5.3) && $NonescapableTypes
+  @_spi(objc) public init?(rawValue: Swift.Int)
+  #endif
+  @_spi(objc) public typealias RawValue = Swift.Int
+  @_spi(objc) public var rawValue: Swift.Int {
+    @_spi(objc) get
+  }
+}
+@_spi(objc) @objc(DDBatchProcessingLevel) public enum objc_BatchProcessingLevel : Swift.Int {
+  @_spi(objc) case low
+  @_spi(objc) case medium
+  @_spi(objc) case high
+  #if compiler(>=5.3) && $NonescapableTypes
+  @_spi(objc) public init?(rawValue: Swift.Int)
+  #endif
+  @_spi(objc) public typealias RawValue = Swift.Int
+  @_spi(objc) public var rawValue: Swift.Int {
+    @_spi(objc) get
+  }
+}
+@_spi(objc) @objc(DDDataEncryption) public protocol objc_DataEncryption {
+  @_spi(objc) @objc func encrypt(data: Foundation.Data) throws -> Foundation.Data
+  @_spi(objc) @objc func decrypt(data: Foundation.Data) throws -> Foundation.Data
+}
+@_spi(objc) @objc(DDServerDateProvider) public protocol objc_ServerDateProvider {
+  @_spi(objc) @objc func synchronize(update: @escaping (Foundation.TimeInterval) -> Swift.Void)
+}
+@_spi(objc) @_hasMissingDesignatedInitializers @objc(DDRemoteConfiguration) @objcMembers final public class objc_RemoteConfiguration : ObjectiveC.NSObject {
+  @_spi(objc) @objc final public var id: Swift.String {
+    @_spi(objc) @objc get
+    @_spi(objc) @objc set
+  }
+  #if compiler(>=5.3) && $NonescapableTypes
+  @_spi(objc) @objc final public var customURL: Foundation.URL? {
+    @_spi(objc) @objc get
+    @_spi(objc) @objc set
+  }
+  #endif
+  @_spi(objc) @objc public init(id: Swift.String)
+  @_spi(objc) @objc deinit
+}
+@_spi(objc) @objc(DDConfiguration) @objcMembers final public class objc_Configuration : ObjectiveC.NSObject {
+  @_spi(objc) @objc final public var clientToken: Swift.String {
+    @_spi(objc) @objc get
+    @_spi(objc) @objc set
+  }
+  @_spi(objc) @objc final public var env: Swift.String {
+    @_spi(objc) @objc get
+    @_spi(objc) @objc set
+  }
+  @_spi(objc) @objc final public var site: DatadogCore.objc_DatadogSite {
+    @_spi(objc) @objc get
+    @_spi(objc) @objc set
+  }
+  #if compiler(>=5.3) && $NonescapableTypes
+  @_spi(objc) @objc final public var service: Swift.String? {
+    @_spi(objc) @objc get
+    @_spi(objc) @objc set
+  }
+  #endif
+  #if compiler(>=5.3) && $NonescapableTypes
+  @_spi(objc) @objc final public var version: Swift.String? {
+    @_spi(objc) @objc get
+    @_spi(objc) @objc set
+  }
+  #endif
+  @_spi(objc) @objc final public var batchSize: DatadogCore.objc_BatchSize {
+    @_spi(objc) @objc get
+    @_spi(objc) @objc set
+  }
+  @_spi(objc) @objc final public var uploadFrequency: DatadogCore.objc_UploadFrequency {
+    @_spi(objc) @objc get
+    @_spi(objc) @objc set
+  }
+  @_spi(objc) @objc final public var batchProcessingLevel: DatadogCore.objc_BatchProcessingLevel {
+    @_spi(objc) @objc get
+    @_spi(objc) @objc set
+  }
+  #if compiler(>=5.3) && $NonescapableTypes
+  @_spi(objc) @objc final public var proxyConfiguration: [Swift.AnyHashable : Any]? {
+    @_spi(objc) @objc get
+    @_spi(objc) @objc set
+  }
+  #endif
+  @_spi(objc) @objc final public func setEncryption(_ encryption: any DatadogCore.objc_DataEncryption)
+  @_spi(objc) @objc final public func setServerDateProvider(_ serverDateProvider: any DatadogCore.objc_ServerDateProvider)
+  @_spi(objc) @objc final public var bundle: Foundation.Bundle {
+    @_spi(objc) @objc get
+    @_spi(objc) @objc set
+  }
+  @_spi(objc) @objc final public var additionalConfiguration: [Swift.String : Any] {
+    @_spi(objc) @objc get
+    @_spi(objc) @objc set
+  }
+  @_spi(objc) @objc final public var backgroundTasksEnabled: Swift.Bool {
+    @_spi(objc) @objc get
+    @_spi(objc) @objc set
+  }
+  #if compiler(>=5.3) && $NonescapableTypes
+  @_spi(objc) @objc final public func setRemoteConfiguration(_ remoteConfiguration: DatadogCore.objc_RemoteConfiguration?)
+  #endif
+  @_spi(objc) @objc public init(clientToken: Swift.String, env: Swift.String)
+  @_spi(objc) @objc deinit
+}
+@_spi(Internal) @_hasMissingDesignatedInitializers @objc(DDSharedContext) @objcMembers public class SharedContext : ObjectiveC.NSObject {
+  @_spi(Internal) @objc final public let userId: Swift.String?
+  @_spi(Internal) @objc final public let accountId: Swift.String?
+  @_spi(Internal) @objc deinit
+}
+extension DatadogCore.Datadog.Configuration.BatchSize : Swift.Equatable {}
+extension DatadogCore.Datadog.Configuration.BatchSize : Swift.Hashable {}
+extension DatadogCore.Datadog.Configuration.UploadFrequency : Swift.Equatable {}
+extension DatadogCore.Datadog.Configuration.UploadFrequency : Swift.Hashable {}
+extension DatadogCore.Datadog.Configuration.BatchProcessingLevel : Swift.Equatable {}
+extension DatadogCore.Datadog.Configuration.BatchProcessingLevel : Swift.Hashable {}
+@_spi(objc) extension DatadogCore.objc_BatchSize : Swift.Equatable {}
+@_spi(objc) extension DatadogCore.objc_BatchSize : Swift.Hashable {}
+@_spi(objc) extension DatadogCore.objc_BatchSize : Swift.RawRepresentable {}
+@_spi(objc) extension DatadogCore.objc_UploadFrequency : Swift.Equatable {}
+@_spi(objc) extension DatadogCore.objc_UploadFrequency : Swift.Hashable {}
+@_spi(objc) extension DatadogCore.objc_UploadFrequency : Swift.RawRepresentable {}
+@_spi(objc) extension DatadogCore.objc_BatchProcessingLevel : Swift.Equatable {}
+@_spi(objc) extension DatadogCore.objc_BatchProcessingLevel : Swift.Hashable {}
+@_spi(objc) extension DatadogCore.objc_BatchProcessingLevel : Swift.RawRepresentable {}

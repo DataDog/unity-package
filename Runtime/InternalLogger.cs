@@ -11,13 +11,15 @@ using UnityEngine.Pool;
 
 namespace Datadog.Unity.Core
 {
-    public interface IInternalLogger
+    internal interface IInternalLogger
     {
         public const string DatadogTag = "Datadog";
 
         public void Log(DdLogLevel level, string message);
         public void TelemetryError(string message, Exception exception);
+        public void TelemetryError(string message, string stack, string kind);
         public void TelemetryDebug(string message);
+        public void TelemetryDebug(string message, IDictionary<string, object> attributes);
     }
 
     /// <summary>
@@ -36,7 +38,15 @@ namespace Datadog.Unity.Core
         {
         }
 
+        public void TelemetryError(string message, string stack, string kind)
+        {
+        }
+
         public void TelemetryDebug(string message)
+        {
+        }
+
+        public void TelemetryDebug(string message, IDictionary<string, object> attributes)
         {
         }
     }
@@ -66,16 +76,47 @@ namespace Datadog.Unity.Core
 
         public void TelemetryError(string message, Exception exception)
         {
+            TelemetryError(message, GetExceptionStack(exception), exception?.GetType().ToString());
+        }
+
+        public void TelemetryError(string message, string stack, string kind)
+        {
             _worker.AddMessage(DdTelemetryProcessor.TelemetryErrorMessage.Create(
                 message,
-                exception?.StackTrace?.ToString(),
-                exception?.GetType().ToString()));
+                stack,
+                kind));
         }
 
         public void TelemetryDebug(string message)
         {
             _worker.AddMessage(DdTelemetryProcessor.TelemetryDebugMessage.Create(
                 message));
+        }
+
+        public void TelemetryDebug(string message, IDictionary<string, object> attributes)
+        {
+            _worker.AddMessage(DdTelemetryProcessor.TelemetryDebugMessage.Create(
+                message, attributes));
+        }
+
+        private static string GetExceptionStack(Exception exception)
+        {
+            try
+            {
+                return exception?.ToString();
+            }
+            catch (Exception)
+            {
+                // Custom exception formatting must not interrupt error reporting.
+                try
+                {
+                    return exception.StackTrace;
+                }
+                catch (Exception)
+                {
+                    return null;
+                }
+            }
         }
     }
 
@@ -95,7 +136,15 @@ namespace Datadog.Unity.Core
             switch (message)
             {
                 case TelemetryDebugMessage msg:
-                    _platform.SendDebugTelemetry(msg.Message);
+                    if (msg.Attributes == null)
+                    {
+                        _platform.SendDebugTelemetry(msg.Message);
+                    }
+                    else
+                    {
+                        _platform.SendDebugTelemetry(msg.Message, msg.Attributes);
+                    }
+
                     break;
                 case TelemetryErrorMessage msg:
                     _platform.SendErrorTelemetry(msg.Message, msg.Stack, msg.Kind);
@@ -116,11 +165,14 @@ namespace Datadog.Unity.Core
 
             public string Message { get; private set; }
 
-            public static TelemetryDebugMessage Create(string message)
+            public IDictionary<string, object> Attributes { get; private set; }
+
+            public static TelemetryDebugMessage Create(string message, IDictionary<string, object> attributes = null)
             {
                 var obj = _pool.Get();
 
                 obj.Message = message;
+                obj.Attributes = attributes;
 
                 return obj;
             }
@@ -133,6 +185,7 @@ namespace Datadog.Unity.Core
             private void Reset()
             {
                 Message = null;
+                Attributes = null;
             }
         }
 

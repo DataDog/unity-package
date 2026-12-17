@@ -8,7 +8,7 @@ namespace Datadog.Unity.Editor
     /// <summary>
     /// Class to make editing tooltips and help strings easier.
     /// </summary>
-    public static class DatadogHelpStrings
+    internal static class DatadogHelpStrings
     {
         public const string EnabledTooltip =
             "Enable or disable the Datadog Unity SDK. When disabled, the SDK will not send any data to Datadog.";
@@ -65,8 +65,9 @@ namespace Datadog.Unity.Editor
             "Datadog. 50 means 50% of sessions are sampled and sent to Datadog.";
 
         public const string TraceSampleRateTooltip =
-            "The percentage rate at which distributed traces are sampled. A value of 100 means all traces are sampled and sent to " +
-            "Datadog. 50 means 50% of traces are sampled and sent to Datadog.";
+            "The percentage of sampled RUM sessions whose first-party requests are traced. A value of 50 means all " +
+            "requests in approximately 50% of sampled RUM sessions are traced. Requests within a session share the same " +
+            "sampling decision when session information is available.";
 
         public const string TraceContextInjectionTooltip =
             "Defines whether the context for a distributed trace should be injected into all requests or only into requests that are sampled in.";
@@ -89,6 +90,17 @@ namespace Datadog.Unity.Editor
         public const string FirstPartyHostsTooltip =
             "To enable distributed tracing, you must specify which hosts are considered “first party” and have trace information injected.";
 
+        public const string TrackResourceHeadersTooltip =
+            "Capture HTTP request and response headers on RUM resources tracked through DatadogTrackedWebRequest. 'Defaults' " +
+            "captures a set of safe headers (such as cache-control and content-type); 'Custom' captures the headers you list. " +
+            "Headers whose names suggest sensitive data (tokens, cookies, keys, ...) are never captured.";
+
+        public const string CustomResourceHeadersTooltip =
+            "Header names to capture, matched exactly and case-insensitively on both the request and the response.";
+
+        public const string IncludeDefaultHeadersTooltip =
+            "Also capture the default headers (such as cache-control and content-type) in addition to the headers you list.";
+
         public const string CustomEndpointTooltip =
             "Send data to a custom endpoint instead of the default Datadog endpoint. This is useful for proxying data through a custom server.";
 
@@ -97,5 +109,12 @@ namespace Datadog.Unity.Editor
 
         public const string TelemetrySampleRateTooltip =
             "The percentage rate at which Datadog sends internal telemetry data. A value of 100 means all telemetry data is sampled and sent to Datadog.";
+
+        public const string EnableTimeseriesTooltip =
+            "Experimental: Enables collection of memory and CPU timeseries events, sampled every second and uploaded scoped to " +
+            "the RUM session. This API is experimental and may change without notice.";
+
+        public const string TimeseriesTypesTooltip =
+            "Experimental: The specific timeseries types to collect. Defaults to memory and CPU.";
     }
 }

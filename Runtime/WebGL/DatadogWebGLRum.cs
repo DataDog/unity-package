@@ -2,12 +2,11 @@
 // This product includes software developed at Datadog (https://www.datadoghq.com/).
 // Copyright 2025-Present Datadog, Inc.
 
-using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Numerics;
 using System.Runtime.InteropServices;
 using System.Text.RegularExpressions;
+using Datadog.Unity.Core;
 using Datadog.Unity.Rum;
 using Newtonsoft.Json;
 using UnityEngine;
@@ -15,27 +14,22 @@ using UnityEngine.Scripting;
 
 namespace Datadog.Unity.WebGL
 {
-    public class DatadogWebGLRum : IDdRumInternal
+    internal class DatadogWebGLRum : IDdRumInternal
     {
-        // The DateProvider is needed here to get timestamps in nanoseconds for resource tracking. It can
-        // be used in Web safely only because web does not have multithreading.
-        private readonly IDateProvider _dateProvider;
-        private readonly ResourceTracker _resourceTracker = new ();
+        private readonly Dictionary<string, ResourceInfo> _resourceInfos = new ();
 
-        public DatadogWebGLRum(IDateProvider dateProvider = null)
-        {
-            _dateProvider = dateProvider ?? new DefaultDateProvider();
-        }
+        internal static bool IsAvailable => DDRum_IsAvailable();
 
         public void Init(DatadogConfigurationOptions options)
         {
             var allowedTracingUrls = options.FirstPartyHosts.Select((e) =>
             {
-                // Match http and https, and any subdomains (consistent with other platforms)
-                var hostRegex = $@"^http[s]?:\/\/(.*\.)*{Regex.Escape(e.Host)}\/";
+                // Browser SDK matchers receive the full URL; native wrappers match the parsed host and port.
+                // Exclude dots from each subdomain label to prevent overlapping repetitions and excessive backtracking.
+                var hostRegex = $@"^https?:\/\/(?:[^./?#:]+\.)*{Regex.Escape(e.Host)}\/";
                 return new AllowedTracingUrl()
                 {
-                    match = e.Host,
+                    match = hostRegex,
                     propagatorTypes = e.TracingHeaderType.ToWebValue(),
                 };
             }).ToList();
@@ -46,10 +40,13 @@ namespace Datadog.Unity.WebGL
                 clientToken = options.ClientToken,
                 site = options.Site.ToWebValue(),
                 sessionSampleRate = options.SessionSampleRate,
+                telemetrySampleRate = options.TelemetrySampleRate,
                 service = options.ServiceName,
                 env = options.Env,
                 version = Application.version,
+                sdkVersion = DatadogSdk.SdkVersion,
                 traceSampleRate = options.TraceSampleRate,
+                trackUserInteractions = false,
                 trackFrustrations = true,
                 trackResources = true,
                 trackLongTasks = true,
@@ -57,10 +54,15 @@ namespace Datadog.Unity.WebGL
                 allowedTracingUrls = allowedTracingUrls,
                 traceContextInjection = options.TraceContextInjection.ToWebValue(),
                 source = "unity",
+                trackResourceHeaders = new ResourceHeaderFilter(options.TrackResourceHeaders, options.CustomResourceHeaders, options.IncludeDefaultHeaders).ToBrowserSdkOption(),
             };
-            var configurationJson = JsonConvert.SerializeObject(browserSdkConfig);
 
-            // TODO: Check the return value of this
+#if UNITY_INCLUDE_TESTS
+            browserSdkConfig.telemetryConfigurationSampleRate = 100f;
+#endif
+
+            var configurationJson = DatadogJson.Serialize(browserSdkConfig);
+
             DDRum_InitRum(configurationJson);
         }
 
@@ -75,7 +77,7 @@ namespace Datadog.Unity.WebGL
             var attributesJson = "{}";
             if (attributes != null)
             {
-                attributesJson = JsonConvert.SerializeObject(attributes);
+                attributesJson = DatadogJson.Serialize(attributes);
             }
 
             DDRum_StartView(viewName, attributesJson);
@@ -96,7 +98,7 @@ namespace Datadog.Unity.WebGL
             var attributesJson = "{}";
             if (attributes != null)
             {
-                attributesJson = JsonConvert.SerializeObject(attributes);
+                attributesJson = DatadogJson.Serialize(attributes);
             }
 
             DDRum_AddAction(
@@ -107,12 +109,22 @@ namespace Datadog.Unity.WebGL
 
         public void StartAction(RumUserActionType type, string name, Dictionary<string, object> attributes = null)
         {
-            // Browser SDK does not support start / stop action
+            var attributesJson = attributes != null ? DatadogJson.Serialize(attributes) : "{}";
+
+            DDRum_StartAction(
+                type.ToWebValue(),
+                name,
+                attributesJson);
         }
 
         public void StopAction(RumUserActionType type, string name, Dictionary<string, object> attributes = null)
         {
-            // Browser SDK does not support start / stop action
+            var attributesJson = attributes != null ? DatadogJson.Serialize(attributes) : "{}";
+
+            DDRum_StopAction(
+                type.ToWebValue(),
+                name,
+                attributesJson);
         }
 
         public void AddError(ErrorInfo error, RumErrorSource source, Dictionary<string, object> attributes = null)
@@ -125,7 +137,7 @@ namespace Datadog.Unity.WebGL
             var attributesJson = "{}";
             if (attributes != null)
             {
-                attributesJson = JsonConvert.SerializeObject(attributes);
+                attributesJson = DatadogJson.Serialize(attributes);
             }
 
             DDRum_AddError(
@@ -138,9 +150,11 @@ namespace Datadog.Unity.WebGL
 
         public void StartResource(string key, RumHttpMethod httpMethod, string url, Dictionary<string, object> attributes)
         {
-            // Pull out the timestamp from attributes
-            var timestamp = _dateProvider.Now;
-            _resourceTracker.StartResource(timestamp, key, httpMethod, url, attributes);
+            _resourceInfos[key] = new ResourceInfo(httpMethod, url, attributes);
+
+            var attributesJson = attributes != null ? DatadogJson.Serialize(attributes) : "{}";
+
+            DDRum_StartResource(key, httpMethod.ToWebValue(), url, attributesJson);
         }
 
         public void StopResource(
@@ -150,45 +164,35 @@ namespace Datadog.Unity.WebGL
             long? size = null,
             Dictionary<string, object> attributes = null)
         {
-            var timestamp = _dateProvider.Now;
-            var resourceInfo = _resourceTracker.StopResource(timestamp, key, kind, statusCode, size, attributes);
+            _resourceInfos.Remove(key, out ResourceInfo resourceInfo);
             if (resourceInfo == null)
             {
                 return;
             }
 
-            var uuid = Guid.NewGuid().ToString();
-
-            var dd = ExtractDdData(resourceInfo.Attributes);
-
-            // Create and serialize the RUM resource event.
-            // Because longs can't be sent to JavaScript easily, we put them in the attributes
-            // to be serialized as part of the JSON.
-            var date = new DateTimeOffset(timestamp).ToUnixTimeMilliseconds();
-            resourceInfo.Attributes[DdRumProcessor.DdRumTimestampAttribute] = date;
-
-            // Ticks are 100 ns each by standard .NET definition. This is the best resolution we can get
-            // prior to .NET 7 which adds DateTime.TotalNanoseconds.
-            var durationNs = (resourceInfo.StopTimestamp - resourceInfo.StartTimestamp).Value.Ticks * 100;
-            var resourceEvent = new WebResourceEvent()
+            // Serialize options so omitted nullable numbers remain undefined in JavaScript.
+            var stopOptions = new Dictionary<string, object>()
             {
-                date = date,
-                resource = new ()
-                {
-                    id = uuid,
-                    type = resourceInfo.Kind.ToWebValue(),
-                    url = resourceInfo.Url,
-                    duration = durationNs,
-                    method = resourceInfo.Method.ToWebValue(),
-                    status_code = resourceInfo.StatusCode,
-                    size = resourceInfo.Size,
-                },
-                dd = dd,
-                context = resourceInfo.Attributes,
+                { "resourceKey", key },
+                { "type", kind.ToWebValue() },
             };
-            var resourceEventJson = JsonConvert.SerializeObject(resourceEvent);
 
-            DDRum_AddResource(resourceEventJson);
+            if (attributes != null)
+            {
+                stopOptions["context"] = attributes;
+            }
+
+            if (statusCode.HasValue)
+            {
+                stopOptions["statusCode"] = statusCode.Value;
+            }
+
+            if (size.HasValue)
+            {
+                stopOptions["size"] = size.Value;
+            }
+
+            DDRum_StopResource(resourceInfo.Url, DatadogJson.Serialize(stopOptions));
         }
 
         public void StopResourceWithError(string key, string errorType, string errorMessage, Dictionary<string, object> attributes = null)
@@ -196,22 +200,34 @@ namespace Datadog.Unity.WebGL
             StopResourceWithError(key, new ErrorInfo(errorType, errorMessage), attributes);
         }
 
-        public void StopResource(string key, Exception error, Dictionary<string, object> attributes = null)
-        {
-            StopResourceWithError(key, new ErrorInfo(error), attributes);
-        }
-
         public void StopResourceWithError(string key, ErrorInfo error, Dictionary<string, object> attributes = null)
         {
-            var timestamp = _dateProvider.Now;
-            var resourceInfo = _resourceTracker.StopResourceWithError(timestamp, key, error.Type, error.Message, attributes);
-            if (resourceInfo == null)
+            if (!_resourceInfos.TryGetValue(key, out ResourceInfo resourceInfo))
             {
                 return;
             }
 
-            var attributesJson = JsonConvert.SerializeObject(resourceInfo.Attributes);
-            DDRum_AddResourceError(resourceInfo.Method.ToWebValue(), resourceInfo.Url, resourceInfo.ErrorType, resourceInfo.ErrorMessage, error.StackTrace, attributesJson);
+            StopResource(key, RumResourceType.Other, attributes: attributes);
+
+            var errorAttributes = resourceInfo.Attributes != null
+                ? new Dictionary<string, object>(resourceInfo.Attributes)
+                : new Dictionary<string, object>();
+            if (attributes != null)
+            {
+                if (errorAttributes == null)
+                {
+                    errorAttributes = new Dictionary<string, object>();
+                }
+
+                foreach (var attribute in attributes)
+                {
+                    errorAttributes[attribute.Key] = attribute.Value;
+                }
+            }
+
+            var attributesJson = errorAttributes != null ? DatadogJson.Serialize(errorAttributes) : "{}";
+
+            DDRum_AddResourceError(resourceInfo.Method.ToWebValue(), resourceInfo.Url, error.Type, error.Message, error.StackTrace, attributesJson);
         }
 
         public void AddAttribute(string key, object value)
@@ -227,7 +243,7 @@ namespace Datadog.Unity.WebGL
                 { "key", key },
                 { "value", value },
             };
-            var jsonString = JsonConvert.SerializeObject(jsonArg);
+            var jsonString = DatadogJson.Serialize(jsonArg);
             DDRum_AddAttribute(jsonString);
         }
 
@@ -255,7 +271,7 @@ namespace Datadog.Unity.WebGL
                 { "name", key },
                 { "value", value },
             };
-            var jsonString = JsonConvert.SerializeObject(jsonFeatureFlag);
+            var jsonString = DatadogJson.Serialize(jsonFeatureFlag);
             DDRum_AddFeatureFlagEvaluation(jsonString);
         }
 
@@ -269,27 +285,40 @@ namespace Datadog.Unity.WebGL
             // Browser SDK does not support frame rate tracking
         }
 
-        private WebResourceEventDdData ExtractDdData(Dictionary<string, object> attributes)
+        internal void SetUserInfo(string jsonUserInfo)
         {
-            if (attributes == null)
+            DDRum_SetUserInfo(jsonUserInfo);
+        }
+
+        internal void ClearUserInfo()
+        {
+            DDRum_ClearUserInfo();
+        }
+
+        internal void SetTrackingConsent(string trackingConsent)
+        {
+            DDRum_SetTrackingConsent(trackingConsent);
+        }
+
+        internal void AddUserExtraInfo(string jsonProperties)
+        {
+            DDRum_SetUserProperties(jsonProperties);
+        }
+
+        private class ResourceInfo
+        {
+            public ResourceInfo(RumHttpMethod httpMethod, string url, Dictionary<string, object> attributes)
             {
-                return null;
+                Method = httpMethod;
+                Url = url;
+                Attributes = attributes;
             }
 
-            attributes.TryGetValue(ResourceTrackingHelper.DatadogAttributeKeys.TraceId, out var traceId);
-            attributes.Remove(ResourceTrackingHelper.DatadogAttributeKeys.TraceId);
-            attributes.TryGetValue(ResourceTrackingHelper.DatadogAttributeKeys.SpanId, out var spanId);
-            attributes.Remove(ResourceTrackingHelper.DatadogAttributeKeys.SpanId);
-            attributes.TryGetValue(ResourceTrackingHelper.DatadogAttributeKeys.RulePsr, out var rulePsr);
-            attributes.Remove(ResourceTrackingHelper.DatadogAttributeKeys.RulePsr);
+            public RumHttpMethod Method { get; private set; }
 
-            return new ()
-            {
-                trace_id = traceId as string,
-                span_id = spanId as string,
-                rule_psr = (float?)rulePsr,
-                discarded = false,
-            };
+            public string Url { get; private set; }
+
+            public Dictionary<string, object> Attributes { get; private set; }
         }
 
         // Disable warning about fields being lower case to match the JSON we need to produce for web
@@ -316,6 +345,12 @@ namespace Datadog.Unity.WebGL
             [Preserve]
             public float sessionSampleRate { get; set; }
             [Preserve]
+            public float telemetrySampleRate { get; set; }
+#if UNITY_INCLUDE_TESTS
+            [Preserve]
+            public float telemetryConfigurationSampleRate { get; set; }
+#endif
+            [Preserve]
             public float sessionReplaySampleRate { get; set; } = 0f;
             [Preserve]
             public string service { get; set; }
@@ -323,6 +358,8 @@ namespace Datadog.Unity.WebGL
             public string env { get; set; }
             [Preserve]
             public string version { get; set; }
+            [Preserve]
+            public string sdkVersion { get; set; }
             [Preserve]
             public string proxy { get; set; }
             [Preserve]
@@ -334,68 +371,40 @@ namespace Datadog.Unity.WebGL
             [Preserve]
             public bool trackFrustrations { get; set; }
             [Preserve]
+            public bool trackUserInteractions { get; set; }
+            [Preserve]
             public bool trackViewsManually { get; set; } = true;
             [Preserve]
             public bool trackResources { get; set; }
             [Preserve]
             public bool trackLongTasks { get; set; }
             [Preserve]
-            public List<string> enableExperimentalFeatures { get; set; } = new List<string>();
-            [Preserve]
             public string source { get; set; }
+            [Preserve]
+            [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
+            public object trackResourceHeaders { get; set; }
         }
 
-        [Preserve]
-        private class WebResourceEvent
-        {
-            [Preserve]
-            public long date { get; set; }
-            [Preserve]
-            public string type { get; set; } = "resource";
-            [Preserve]
-            public WebResourceEventData resource { get; set; }
-            [Preserve]
-            public Dictionary<string, object> context { get; set; }
-            [Preserve]
-            public WebResourceEventDdData dd { get; set; }
-        }
-
-        [Preserve]
-        private class WebResourceEventDdData
-        {
-            [Preserve]
-            public string trace_id { get; set; }
-            [Preserve]
-            public string span_id { get; set; }
-            [Preserve]
-            public float? rule_psr { get; set; }
-            [Preserve]
-            public bool discarded { get; set; }
-        }
-
-        [Preserve]
-        private class WebResourceEventData
-        {
-            [Preserve]
-            public string id { get; set; }
-            [Preserve]
-            public string type { get; set; }
-            [Preserve]
-            public string url { get; set; }
-            [Preserve]
-            public long duration { get; set; }
-            [Preserve]
-            public string method { get; set; }
-            [Preserve]
-            public int? status_code { get; set; }
-            [Preserve]
-            public long? size { get; set; }
-        }
 #pragma warning restore SA1310
 #pragma warning restore SA1307
 
         [DllImport("__Internal")]
-        private static extern bool DDRum_InitRum(string configurationJson);
+        private static extern void DDRum_SetUserInfo(string jsonUserInfo);
+
+        [DllImport("__Internal")]
+        private static extern void DDRum_ClearUserInfo();
+
+        [DllImport("__Internal")]
+        private static extern void DDRum_SetTrackingConsent(string trackingConsent);
+
+        [DllImport("__Internal")]
+        private static extern void DDRum_SetUserProperties(string jsonProperties);
+
+        [DllImport("__Internal")]
+        private static extern bool DDRum_IsAvailable();
+
+        [DllImport("__Internal")]
+        private static extern void DDRum_InitRum(string configurationJson);
 
         [DllImport("__Internal")]
         private static extern void DDRum_AddAttribute(string attributeJson);
@@ -410,10 +419,19 @@ namespace Datadog.Unity.WebGL
         private static extern void DDRum_AddAction(string type, string name, string attributeJson);
 
         [DllImport("__Internal")]
+        private static extern void DDRum_StartAction(string type, string name, string attributeJson);
+
+        [DllImport("__Internal")]
+        private static extern void DDRum_StopAction(string type, string name, string attributeJson);
+
+        [DllImport("__Internal")]
         private static extern void DDRum_AddError(string errorKind, string errorMessage, string errorStackTrace, string errorSource, string attributeJson);
 
         [DllImport("__Internal")]
-        private static extern void DDRum_AddResource(string resourceEventJson);
+        private static extern void DDRum_StartResource(string key, string httpMethod, string url, string attributeJson);
+
+        [DllImport("__Internal")]
+        private static extern void DDRum_StopResource(string url, string optionsJson);
 
         [DllImport("__Internal")]
         private static extern void DDRum_AddResourceError(string method, string url, string errorKind,

@@ -4,6 +4,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Reflection;
 using Datadog.Unity.Core;
 using Datadog.Unity.Logs;
 using Datadog.Unity.Rum;
@@ -14,39 +15,59 @@ using UnityEngine.SceneManagement;
 
 namespace Datadog.Unity
 {
-    public class DatadogSdk
+    /// <summary>
+    /// Provides access to Datadog SDK initialization, logging, and RUM.
+    /// </summary>
+    /// <remarks>
+    /// Datadog APIs are safe to call from any application thread unless otherwise documented.
+    /// Concurrent calls have no guaranteed execution order, so we recommend calling the SDK
+    /// from a single thread to keep reported analytics consistent.
+    /// </remarks>
+    public partial class DatadogSdk
     {
         public static readonly DatadogSdk Instance = new();
 
-        private IDatadogPlatform _platform = new DatadogNoOpPlatform();
+        private IDatadogPlatform _platform;
 
         private DdUnityLogHandler _logHandler;
         private DatadogWorker _worker;
-        private IInternalLogger _internalLogger = new PassThroughInternalLogger();
+        private IInternalLogger _internalLogger;
         private ResourceTrackingHelper _resourceTrackingHelper;
+        private IRumContextProvider _rumContextProvider;
+
         private GameObject _performanceTrackerObject;
 
         /// <summary>
-        /// Gets the version of the SDK reported to Datadog. This strips the final (revision) part of the version.
-        /// to be more compliant with "SemVer" standards.
+        /// Gets the full semantic version of the SDK reported to Datadog.
         /// </summary>
         public static string SdkVersion
         {
             get
             {
-                var version = typeof(DatadogSdk).Assembly.GetName().Version;
+                var assembly = typeof(DatadogSdk).Assembly;
+                var informationalVersion = assembly
+                    .GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion;
+                if (!string.IsNullOrEmpty(informationalVersion))
+                {
+                    return informationalVersion;
+                }
+
+                var version = assembly.GetName().Version;
                 return version != null ? $"{version.Major}.{version.Minor}.{version.Build}" : "0.0.0";
             }
         }
 
         private DatadogSdk()
         {
-            DefaultLogger = new DdNoOpLogger();
+            ResetInactiveState();
         }
 
         /// <summary>
         /// The default logger. This logger is used when intercepting Unity logs.
         /// </summary>
+        /// <remarks>
+        /// A logger obtained before <see cref="Initialize"/> remains a no-op afterward.
+        /// </remarks>
         public DdLogger DefaultLogger
         {
             get; private set;
@@ -56,7 +77,7 @@ namespace Datadog.Unity
         /// The instance of the RUM feature of the Datadog SDK. If RUM is not enabled,
         /// this property returns a NoOp implementation of the RUM interface, and will never return null.
         /// </summary>
-        public IDdRum Rum { get; private set; } = new DdNoOpRum();
+        public IDdRum Rum { get; private set; }
 
         internal IInternalLogger InternalLogger
         {
@@ -75,10 +96,17 @@ namespace Datadog.Unity
         /// </summary>
         public ResourceTrackingHelper ResourceTrackingHelper => _resourceTrackingHelper;
 
+        internal RumSessionContext CurrentRumSessionContext => _rumContextProvider?.Current;
+
+        internal IRumContextProvider CreateRumContextProvider()
+        {
+            return _platform?.CreateRumContextProvider() ?? NoOpRumContextProvider.Instance;
+        }
+
         /// <summary>
-        /// Shutdown the Datadog SDK. Note, this method is primarily for internal use.
+        /// Shuts down the Datadog SDK.
         /// </summary>
-        public static void Shutdown()
+        internal static void Shutdown()
         {
             Instance.ShutdownInstance(false);
         }
@@ -101,6 +129,10 @@ namespace Datadog.Unity
         /// Datadog always defaults to TrackingConsent.Pending, and it is expected that you call this method after
         /// asking the end user for their consent to track data.
         /// </summary>
+        /// <remarks>
+        /// Calls before <see cref="Initialize"/> are ignored. Apply the user's current consent
+        /// after initialization, even if the consent decision was obtained earlier.
+        /// </remarks>
         /// <param name="trackingConsent">The current value for tracking consent.</param>
         public void SetTrackingConsent(TrackingConsent trackingConsent)
         {
@@ -111,54 +143,114 @@ namespace Datadog.Unity
         }
 
         /// <summary>
-        /// Sets information about the current user. User information will be added to logs, traces, and RUM events
-        /// automatically.
+        /// Replaces the current user's ID, name, email, and extra info, including attributes added by
+        /// <see cref="AddUserExtraInfo"/>. Subsequent logs, traces, and RUM events include this information.
+        /// A null or empty ID logs a warning and leaves the current user unchanged.
         /// </summary>
-        /// <param name="id">The ID for the user.</param>
-        /// <param name="name">The name for the user.</param>
-        /// <param name="email">The user's email.</param>
-        /// <param name="extraInfo">A map of any extra information about the user.</param>
+        /// <param name="id">The non-empty ID for the user.</param>
+        /// <param name="name">The user's name. Null or empty values are omitted.</param>
+        /// <param name="email">The user's email. Null or empty values are omitted.</param>
+        /// <param name="extraInfo">Custom user attributes. The keys "id", "name", "email", and "anonymous_id"
+        /// are reserved; their values are ignored with a warning. Null or empty maps set no extra info.</param>
         public void SetUserInfo(
-            string id = null,
+            string id,
             string name = null,
             string email = null,
             Dictionary<string, object> extraInfo = null)
         {
+            if (string.IsNullOrEmpty(id))
+            {
+                _internalLogger.Log(DdLogLevel.Warn, "SetUserInfo requires a non-empty id. Ignoring.");
+                return;
+            }
             InternalHelpers.Wrap("SetUserInfo", () =>
             {
-                _worker?.AddMessage(new DdSdkProcessor.SetUserInfoMessage(id, name, email, extraInfo));
+                _worker?.AddMessage(new DdSdkProcessor.SetUserInfoMessage(
+                    id,
+                    string.IsNullOrEmpty(name) ? null : name,
+                    string.IsNullOrEmpty(email) ? null : email,
+                    FilterUserExtraInfo(extraInfo)));
             });
         }
 
         /// <summary>
-        /// Add custom attributes to the current user information
+        /// Clears the current user's ID, name, email, and custom attributes.
+        /// Subsequent logs and RUM events will not include this information.
         ///
-        /// This extra info will be added to already existing extra info that is added to logs, traces, and RUM events
-        /// automatically.
-        ///
-        /// Setting an existing attribute to `null` will remove that attribute from the user's extra info.
+        /// After this call, subsequent updates for any still-active RUM sessions or views will carry no user information.
+        /// On iOS and Android, call <see cref="IDdRum.StopSession"/> or <see cref="IDdRum.StopView"/>
+        /// before clearing to retain user information on that session or view.
+        /// Stopping views is not supported on WebGL.
         /// </summary>
-        /// <param name="extraInfo">Any additional extra info about a user.</param>
+        public void ClearUserInfo()
+        {
+            InternalHelpers.Wrap("ClearUserInfo", () =>
+            {
+                _worker?.AddMessage(new DdSdkProcessor.ClearUserInfoMessage());
+            });
+        }
+
+        /// <summary>
+        /// Adds custom user attributes, replacing existing values with the same keys.
+        /// The user's ID, name, and email are unchanged. If no user is set, events include the extra info alone.
+        /// </summary>
+        /// <param name="extraInfo">Custom user attributes. The keys "id", "name", "email", and "anonymous_id"
+        /// are reserved; their values are ignored with a warning. Null or empty maps have no effect.</param>
         public void AddUserExtraInfo(Dictionary<string, object> extraInfo)
         {
             InternalHelpers.Wrap("AddUserExtraInfo", () =>
             {
-                _worker?.AddMessage(new DdSdkProcessor.AddUserExtraInfoMessage(extraInfo));
+                var filteredExtraInfo = FilterUserExtraInfo(extraInfo);
+                if (filteredExtraInfo == null || filteredExtraInfo.Count == 0)
+                {
+                    return;
+                }
+
+                _worker?.AddMessage(new DdSdkProcessor.AddUserExtraInfoMessage(filteredExtraInfo));
             });
         }
 
+        private Dictionary<string, object> FilterUserExtraInfo(Dictionary<string, object> extraInfo)
+        {
+            if (extraInfo == null)
+            {
+                return null;
+            }
+
+            var filtered = new Dictionary<string, object>();
+            foreach (var item in extraInfo)
+            {
+                switch (item.Key)
+                {
+                    case "id":
+                    case "name":
+                    case "email":
+                    case "anonymous_id":
+                        _internalLogger.Log(DdLogLevel.Warn, $"User extra info key '{item.Key}' is reserved. Ignoring.");
+                        break;
+                    default:
+                        filtered[item.Key] = item.Value;
+                        break;
+                }
+            }
+
+            return filtered;
+        }
+
         /// <summary>
-        /// Create a logger with the given logging options.
-        ///
-        /// Even if this function fails, it wil not return null, and instead will return a NoOp logger.
+        /// Creates a logger with the given logging options.
         /// </summary>
+        /// <remarks>
+        /// A logger created before <see cref="Initialize"/> remains a no-op afterward.
+        /// Create loggers after initialization.
+        /// </remarks>
         /// <param name="options">The options for the logger.</param>
-        /// <returns>The requested logger.</returns>
+        /// <returns>A logger, or a no-op logger if the SDK is not initialized or creation fails.</returns>
         public DdLogger CreateLogger(DatadogLoggingOptions options)
         {
             try
             {
-                return _platform?.CreateLogger(options, _worker);
+                return _platform.CreateLogger(options, _worker) ?? new DdNoOpLogger();
             }
             catch (Exception e)
             {
@@ -245,44 +337,54 @@ namespace Datadog.Unity
             Instance.Init(platform, options);
         }
 
-        private void Init(IDatadogPlatform platform, DatadogConfigurationOptions options)
+        private bool Init(IDatadogPlatform platform, DatadogConfigurationOptions options)
         {
             try
             {
                 _platform = platform;
 
-                // Create our worker thread
-                _worker = _platform.CreateWorker(_internalLogger);
-                _worker.AddProcessor(DdSdkProcessor.SdkTargetName, new DdSdkProcessor(_platform));
-
-                _worker.AddProcessor(DdLogsProcessor.LogsTargetName, new DdLogsProcessor());
-                _internalLogger = new InternalLogger(_worker, _platform);
-                _resourceTrackingHelper = new ResourceTrackingHelper(options);
-
-                var loggingOptions = new DatadogLoggingOptions()
+                if (platform is not DatadogNoOpPlatform)
                 {
-                    RemoteLogThreshold = DdLogHelpers.LogTypeToDdLogLevel(options.RemoteLogThreshold),
-                };
-                DefaultLogger = CreateLogger(loggingOptions);
+                    // Create our worker thread
+                    _worker = _platform.CreateWorker(_internalLogger);
+                    _worker.AddProcessor(DdSdkProcessor.SdkTargetName, new DdSdkProcessor(_platform));
 
-                if (options.RumEnabled)
-                {
-                    EnableRum(options);
+                    _worker.AddProcessor(DdLogsProcessor.LogsTargetName, new DdLogsProcessor());
+                    _internalLogger = new InternalLogger(_worker, _platform);
+                    _rumContextProvider = options.RumEnabled
+                        ? CreateRumContextProvider()
+                        : NoOpRumContextProvider.Instance;
+                    _resourceTrackingHelper = new ResourceTrackingHelper(options, _rumContextProvider);
+
+                    var loggingOptions = new DatadogLoggingOptions()
+                    {
+                        RemoteLogThreshold = DdLogHelpers.LogTypeToDdLogLevel(options.RemoteLogThreshold),
+                    };
+                    DefaultLogger = CreateLogger(loggingOptions);
+
+                    if (options.RumEnabled)
+                    {
+                        EnableRum(options);
+                    }
+
+                    if (options.ForwardUnityLogs)
+                    {
+                        _logHandler = new (DefaultLogger, options.RumEnabled ? Rum : null);
+                        _logHandler.Attach();
+                    }
+
+                    _worker.Start();
                 }
-
-                if (options.ForwardUnityLogs)
-                {
-                    _logHandler = new (DefaultLogger, options.RumEnabled ? Rum : null);
-                    _logHandler.Attach();
-                }
-
-                _worker.Start();
 
                 Application.quitting += OnQuitting;
+                _initialized = true;
+                return true;
             }
             catch (Exception e)
             {
                 _internalLogger?.TelemetryError("Error initializing DatadogSdk", e);
+                CleanupFailedInitialization();
+                return false;
             }
         }
 
@@ -340,6 +442,11 @@ namespace Datadog.Unity
             if (options.AutomaticSceneTracking)
             {
                 SceneManager.activeSceneChanged += SceneManagerOnActiveSceneChanged;
+                var scene = SceneManager.GetActiveScene();
+                if (scene.IsValid() && scene.isLoaded)
+                {
+                    SceneManagerOnActiveSceneChanged(default(Scene), scene);
+                }
             }
         }
 
@@ -359,21 +466,72 @@ namespace Datadog.Unity
         /// <param name="isQuitting">Whether we're being called in response to <c>Application.quitting</c>.</param>
         private void ShutdownInstance(bool isQuitting)
         {
-            // Clean up any game objects added to the scene by the SDK, but avoid doing so if the application is
-            // shutting down: only delete objects in response to manual DatadogSdk.Shutdown() calls, i.e. in unit tests
-            if (!isQuitting && _performanceTrackerObject != null)
+            try
             {
-                UnityEngine.Object.Destroy(_performanceTrackerObject);
-                _performanceTrackerObject = null;
+                ReleaseResources(isQuitting);
             }
+            finally
+            {
+                ResetInactiveState();
+            }
+        }
 
-            // Always clean up SDK state
-            _platform = null;
-            DefaultLogger = null;
-            _logHandler?.Detach();
+        private void ReleaseResources(bool isQuitting)
+        {
+            Application.quitting -= OnQuitting;
+            SceneManager.activeSceneChanged -= SceneManagerOnActiveSceneChanged;
+            var performanceTracker = _performanceTrackerObject;
+            var contextProvider = _rumContextProvider;
+            var logHandler = _logHandler;
+            var worker = _worker;
+            var platform = _platform;
+            var runtimeOptions = _runtimeOptions;
+            _performanceTrackerObject = null;
+            _rumContextProvider = null;
+            _resourceTrackingHelper = null;
             _logHandler = null;
-            _worker?.Stop();
             _worker = null;
+            _runtimeOptions = null;
+
+            Release(() =>
+            {
+                // Unity destroys scene objects when the application quits.
+                if (!isQuitting && performanceTracker != null)
+                {
+                    UnityEngine.Object.Destroy(performanceTracker);
+                }
+            });
+            Release(() => contextProvider?.Dispose());
+            Release(() => logHandler?.Detach());
+            Release(() => worker?.Stop());
+            Release(() => (platform as IDisposable)?.Dispose());
+            Release(() =>
+            {
+                if (runtimeOptions != null)
+                {
+                    UnityEngine.Object.Destroy(runtimeOptions);
+                }
+            });
+            void Release(Action action)
+            {
+                try
+                {
+                    action();
+                }
+                catch (Exception exception)
+                {
+                    InternalLogger.Log(DdLogLevel.Error, $"Datadog SDK cleanup failed: {exception}");
+                }
+            }
+        }
+
+        private void ResetInactiveState()
+        {
+            _platform = new DatadogNoOpPlatform();
+            DefaultLogger = new DdNoOpLogger();
+            Rum = new DdNoOpRum();
+            _internalLogger = new PassThroughInternalLogger();
+            _initialized = false;
         }
 
         private void OnQuitting()

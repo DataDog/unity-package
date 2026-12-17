@@ -1,13 +1,10 @@
-﻿// Unless explicitly stated otherwise all files in this repository are licensed under the Apache License Version 2.0.
+// Unless explicitly stated otherwise all files in this repository are licensed under the Apache License Version 2.0.
 // This product includes software developed at Datadog (https://www.datadoghq.com/).
 // Copyright 2023-Present Datadog, Inc.
 
 using System;
 using System.Collections.Generic;
-using System.IO;
-using UnityEditor;
 using UnityEngine;
-using UnityEngine.Serialization;
 
 namespace Datadog.Unity
 {
@@ -191,6 +188,61 @@ namespace Datadog.Unity
         Rare,
     }
 
+    /// <summary>
+    /// Experimental: The timeseries types that can be collected during a RUM session.
+    /// This API is experimental and may change without notice.
+    /// </summary>
+    [Flags]
+    public enum TimeseriesTypes
+    {
+        /// <summary>
+        /// Collect no timeseries types.
+        /// </summary>
+        None = 0,
+
+        /// <summary>
+        /// Collect memory footprint and percentage of total device RAM.
+        /// </summary>
+        Memory = 1 << 0,
+
+        /// <summary>
+        /// Collect CPU usage as a percentage.
+        /// </summary>
+        Cpu = 1 << 1,
+
+        /// <summary>
+        /// The default set of timeseries types to collect when enabling timeseries collection,
+        /// mirroring the native SDKs' `Timeseries.default` convenience (memory and CPU).
+        /// </summary>
+        Default = Memory | Cpu,
+    }
+
+    /// <summary>
+    /// Determines which HTTP headers are captured on RUM resources tracked through
+    /// <see cref="Rum.DatadogTrackedWebRequest"/>.
+    /// </summary>
+    public enum TrackResourceHeadersMode
+    {
+        /// <summary>
+        /// Do not capture any request or response headers.
+        /// </summary>
+        [InspectorName("Disabled")]
+        Disabled = 0,
+
+        /// <summary>
+        /// Capture the default set of request and response headers.
+        /// </summary>
+        [InspectorName("Defaults")]
+        Defaults = 1,
+
+        /// <summary>
+        /// Capture the headers named in <see cref="DatadogConfigurationOptions.CustomResourceHeaders"/>, plus the
+        /// default headers if <see cref="DatadogConfigurationOptions.IncludeDefaultHeaders"/> is set.
+        /// </summary>
+        [InspectorName("Custom")]
+        Custom = 2,
+    }
+
     [Serializable]
     public class FirstPartyHostOption
     {
@@ -218,45 +270,97 @@ namespace Datadog.Unity
 #pragma warning disable SA1401
 
         // Base Config
-        public bool Enabled;
+        public bool Enabled = true;
+        /// <summary>Whether the SDK initializes automatically when the player starts.</summary>
+        public bool AutomaticallyInitialize = true;
+        /// <summary>Runs synchronously before the callback supplied to <c>DatadogSdk.Initialize</c>.</summary>
+        public DatadogOptionsConfiguration ConfigurationScript;
         public CoreLoggerLevel SdkVerbosity = CoreLoggerLevel.Warn;
         public bool OutputSymbols;
         public bool PerformNativeStackMapping = true;
-        public string ClientToken;
+        public string ClientToken = string.Empty;
         public DatadogSite Site;
-        public string Env;
-        public string ServiceName;
-        public string CustomEndpoint;
-        public BatchSize BatchSize;
-        public UploadFrequency UploadFrequency;
+        public string Env = string.Empty;
+        public string ServiceName = string.Empty;
+        public string CustomEndpoint = string.Empty;
+        public BatchSize BatchSize = BatchSize.Medium;
+        public UploadFrequency UploadFrequency = UploadFrequency.Average;
         public BatchProcessingLevel BatchProcessingLevel = BatchProcessingLevel.Medium;
         public bool CrashReportingEnabled = true;
 
         // Logging
         public bool ForwardUnityLogs;
-        public LogType RemoteLogThreshold;
+        public LogType RemoteLogThreshold = LogType.Log;
 
         // RUM
         public bool RumEnabled;
-        public string RumApplicationId;
-        public bool AutomaticSceneTracking;
+        public string RumApplicationId = string.Empty;
+        public bool AutomaticSceneTracking = true;
         public VitalsUpdateFrequency VitalsUpdateFrequency = VitalsUpdateFrequency.Average;
         public float SessionSampleRate = 100.0f;
-        public float TraceSampleRate = 20.0f;
-        public TraceContextInjection TraceContextInjection = TraceContextInjection.All;
+        public float TraceSampleRate = 100.0f;
+        public TraceContextInjection TraceContextInjection = TraceContextInjection.Sampled;
         public List<FirstPartyHostOption> FirstPartyHosts = new ();
         public NonFatalAnrDetectionOption TrackNonFatalAnrs = NonFatalAnrDetectionOption.Disabled;
         public bool TrackNonFatalAppHangs = false;
         public float NonFatalAppHangThreshold = 0.25f;
+        // Experimental: Timeseries collection. This API is experimental and may change without notice.
+        public bool EnableTimeseries;
+        public TimeseriesTypes TimeseriesTypes = TimeseriesTypes.Default;
+        public TrackResourceHeadersMode TrackResourceHeaders = TrackResourceHeadersMode.Disabled;
+        public List<string> CustomResourceHeaders = new ();
+        public bool IncludeDefaultHeaders = false;
 
-        // Advanced RUM
-        public float TelemetrySampleRate;
+        // Advanced
+        public float TelemetrySampleRate = 20.0f;
 
         private const string _DefaultDatadogSettingsFileName = "DatadogSettings";
 
+        /// <summary>
+        /// Loads the Datadog settings asset from Unity resources.
+        /// </summary>
+        /// <remarks>
+        /// Must be called from Unity's main thread.
+        /// </remarks>
+        /// <returns>The settings asset, or <c>null</c> if no asset is present.</returns>
         public static DatadogConfigurationOptions Load()
         {
             return Resources.Load<DatadogConfigurationOptions>(_DefaultDatadogSettingsFileName);
+        }
+
+        internal static DatadogConfigurationOptions CreateRuntimeOptions(
+            Action<DatadogConfigurationOptions> configure = null)
+        {
+            return CreateRuntimeOptionsFromSettings(Load(), configure);
+        }
+
+        internal static DatadogConfigurationOptions CreateRuntimeOptionsFromSettings(
+            DatadogConfigurationOptions settings, Action<DatadogConfigurationOptions> configure = null)
+        {
+            var options = settings != null
+                ? UnityEngine.Object.Instantiate(settings)
+                : CreateInstance<DatadogConfigurationOptions>();
+            try
+            {
+                options.hideFlags = HideFlags.HideAndDontSave;
+                options.ApplyConfiguration(configure);
+                return options;
+            }
+            catch
+            {
+                UnityEngine.Object.Destroy(options);
+                throw;
+            }
+        }
+
+        private void ApplyConfiguration(Action<DatadogConfigurationOptions> configure)
+        {
+            var outputSymbols = OutputSymbols;
+            var enabled = Enabled;
+            ConfigurationScript?.Configure(this);
+            configure?.Invoke(this);
+            OutputSymbols = outputSymbols;
+            Enabled &= enabled;
         }
     }
 }

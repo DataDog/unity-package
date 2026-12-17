@@ -7,20 +7,7 @@ import DatadogCore
 import DatadogLogs
 import DatadogInternal
 
-private class LogRegistry {
-    public static let shared = LogRegistry()
-
-    var logs: [String: LoggerProtocol] = [:]
-
-    func createLogger(options: Logger.Configuration) -> String {
-        let logger = Logger.create(with: options)
-
-        let id = UUID()
-        let idString = id.uuidString
-        logs[idString] = logger
-        return idString
-    }
-}
+private let logRegistry = LogRegistry<LoggerProtocol>()
 
 extension Logs.Configuration: Decodable {
     public init(from decoder: Decoder) throws {
@@ -74,11 +61,19 @@ func DatadogLogging_CreateLogger(jsonLoggingOptions: UnsafeMutablePointer<CChar>
        let data = stringLoggingOptions.data(using: .utf8),
        let options = try? JSONDecoder().decode(Logger.Configuration.self, from: data) {
 
-        let loggerId = LogRegistry.shared.createLogger(options: options)
+        let logger = Logger.create(with: options)
+        let loggerId = logRegistry.register(logger)
         return strdup(loggerId)
     }
 
     return nil
+}
+
+@_cdecl("DatadogLogging_DestroyLogger")
+func DatadogLogging_DestroyLogger(logId: UnsafeMutablePointer<CChar>?) {
+    if let id = decodeCString(cString: logId) {
+        logRegistry.removeLogger(for: id)
+    }
 }
 
 @_cdecl("DatadogLogging_Log")
@@ -94,7 +89,7 @@ func DatadogLogging_Log(
         }
 
         if let idString = String(cString: logId, encoding: .utf8),
-           let logger = LogRegistry.shared.logs[idString],
+           let logger = logRegistry.logger(for: idString),
            let swiftMessage = String(cString: message, encoding: .utf8) {
 
             var decodedAttributes: [String: Encodable]?
@@ -130,7 +125,7 @@ func DatadogLogging_AddTag(logId: UnsafeMutablePointer<CChar>?, tag: UnsafeMutab
     }
 
     if let idString = String(cString: logId, encoding: .utf8),
-       let logger = LogRegistry.shared.logs[idString],
+       let logger = logRegistry.logger(for: idString),
        let swiftTag = String(cString: tag, encoding: .utf8) {
         if let value = value, let swiftValue = String(cString: value, encoding: .utf8) {
             logger.addTag(withKey: swiftTag, value: swiftValue)
@@ -147,7 +142,7 @@ func DatadogLogging_RemoveTag(logId: UnsafeMutablePointer<CChar>?, tag: UnsafeMu
     }
 
     if let idString = String(cString: logId, encoding: .utf8),
-       let logger = LogRegistry.shared.logs[idString],
+       let logger = logRegistry.logger(for: idString),
        let swiftTag = String(cString: tag, encoding: .utf8) {
         logger.remove(tag: swiftTag)
     }
@@ -160,7 +155,7 @@ func DatadogLogging_RemoveTagWithKey(logId: UnsafeMutablePointer<CChar>?, tag: U
     }
 
     if let idString = String(cString: logId, encoding: .utf8),
-       let logger = LogRegistry.shared.logs[idString],
+       let logger = logRegistry.logger(for: idString),
        let swiftTag = String(cString: tag, encoding: .utf8) {
         logger.removeTag(withKey: swiftTag)
     }
@@ -173,7 +168,7 @@ func DatadogLogging_AddAttribute(logId: UnsafeMutablePointer<CChar>?, attributeJ
     }
 
     if let idString = String(cString: logId, encoding: .utf8),
-       let logger = LogRegistry.shared.logs[idString],
+       let logger = logRegistry.logger(for: idString),
        let jsonAttribute = decodeJsonCString(cString: attributeJson) {
         jsonAttribute.forEach { (key, value) in
             logger.addAttribute(forKey: key, value: castAnyToEncodable(value))
@@ -188,7 +183,7 @@ func DatadogLogging_RemoveAttribute(logId: UnsafeMutablePointer<CChar>?, key: Un
     }
 
     if let idString = String(cString: logId, encoding: .utf8),
-       let logger = LogRegistry.shared.logs[idString],
+       let logger = logRegistry.logger(for: idString),
        let swiftKey = String(cString: key, encoding: .utf8) {
         logger.removeAttribute(forKey: swiftKey)
     }
@@ -212,30 +207,30 @@ internal func castAnyToEncodable(_ jsonAny: Any) -> Encodable {
         if CFGetTypeID(number) == CFBooleanGetTypeID() {
             return CFBooleanGetValue(number)
         } else {
-            switch CFNumberGetType(number) {
-            case .charType:
-                return number.uint8Value
-            case .sInt8Type:
-                return number.int8Value
-            case .sInt16Type:
+            // CFNumberGetType can lose the signedness of NSNumber values.
+            // Matches native iOS: https://github.com/DataDog/dd-sdk-ios/blob/4dc1b9de87f6cabf3663e9c963463b7056f02188/DatadogInternal/Sources/Codable/AnyEncodable.swift#L133-L165
+            switch Character(Unicode.Scalar(UInt8(number.objCType.pointee))) {
+            case "c":
+                return number.boolValue
+            case "s":
                 return number.int16Value
-            case .sInt32Type:
+            case "i", "l":
                 return number.int32Value
-            case .sInt64Type:
+            case "q":
                 return number.int64Value
-            case .shortType:
+            case "C":
+                return number.uint8Value
+            case "S":
                 return number.uint16Value
-            case .longType:
+            case "I", "L":
                 return number.uint32Value
-            case .longLongType:
+            case "Q":
                 return number.uint64Value
-            case .intType, .nsIntegerType, .cfIndexType:
-                return number.intValue
-            case .floatType, .float32Type:
+            case "f":
                 return number.floatValue
-            case .doubleType, .float64Type, .cgFloatType:
+            case "d":
                 return number.doubleValue
-            @unknown default:
+            default:
                 return JsonEncodable(jsonAny)
             }
         }
@@ -284,31 +279,33 @@ private func encodeNSNumber(_ number: NSNumber, into container: inout SingleValu
     if CFGetTypeID(number) == CFBooleanGetTypeID() {
         try container.encode(CFBooleanGetValue(number))
     } else {
-        switch CFNumberGetType(number) {
-        case .charType:
-            try container.encode(number.uint8Value)
-        case .sInt8Type:
-            try container.encode(number.int8Value)
-        case .sInt16Type:
+        switch Character(Unicode.Scalar(UInt8(number.objCType.pointee))) {
+        case "c":
+            try container.encode(number.boolValue)
+        case "s":
             try container.encode(number.int16Value)
-        case .sInt32Type:
+        case "i", "l":
             try container.encode(number.int32Value)
-        case .sInt64Type:
+        case "q":
             try container.encode(number.int64Value)
-        case .shortType:
+        case "C":
+            try container.encode(number.uint8Value)
+        case "S":
             try container.encode(number.uint16Value)
-        case .longType:
+        case "I", "L":
             try container.encode(number.uint32Value)
-        case .longLongType:
+        case "Q":
             try container.encode(number.uint64Value)
-        case .intType, .nsIntegerType, .cfIndexType:
-            try container.encode(number.intValue)
-        case .floatType, .float32Type:
+        case "f":
             try container.encode(number.floatValue)
-        case .doubleType, .float64Type, .cgFloatType:
+        case "d":
             try container.encode(number.doubleValue)
-        @unknown default:
-            return
+        default:
+            let context = EncodingError.Context(
+                codingPath: container.codingPath,
+                debugDescription: "NSNumber cannot be encoded because its type is not handled"
+            )
+            throw EncodingError.invalidValue(number, context)
         }
     }
 }

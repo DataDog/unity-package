@@ -1,0 +1,157 @@
+// swift-interface-format-version: 1.0
+// swift-compiler-version: Apple Swift version 6.2 effective-5.10 (swiftlang-6.2.0.19.9 clang-1700.3.19.1)
+// swift-module-flags: -target arm64-apple-tvos15.0-simulator -enable-objc-interop -enable-library-evolution -swift-version 5 -enforce-exclusivity=checked -O -enable-experimental-feature DebugDescriptionMacro -enable-bare-slash-regex -module-name DatadogCore
+// swift-module-flags-ignorable: -no-verify-emitted-module-interface -formal-cxx-interoperability-mode=off -interface-compiler-version 6.2
+import CommonCrypto
+@_exported import DatadogCore
+import DatadogInternal
+@_exported import DatadogInternal/*.B3HTTPHeadersWriter*/
+@_exported import DatadogInternal/*.CoreRegistry*/
+@_exported import DatadogInternal/*.DatadogCoreProtocol*/
+@_exported import DatadogInternal/*.HTTPHeadersWriter*/
+@_exported import DatadogInternal/*.TrackingConsent*/
+@_exported import DatadogInternal/*.W3CHTTPHeadersWriter*/
+import Foundation
+import Network
+import Swift
+import UIKit
+import _Concurrency
+import _StringProcessing
+import _SwiftConcurrencyShims
+extension DatadogCore.Datadog : DatadogInternal.InternalExtended {
+  public typealias ExtendedType = DatadogCore.Datadog
+}
+extension DatadogInternal.InternalExtension where ExtendedType == DatadogCore.Datadog {
+  public static var telemetry: DatadogCore._TelemetryProxy {
+    get
+  }
+  public static func set(customVersion: Swift.String)
+}
+public struct _TelemetryProxy {
+  public func debug(id: Swift.String, message: Swift.String)
+  #if compiler(>=5.3) && $NonescapableTypes
+  public func error(id: Swift.String, message: Swift.String, kind: Swift.String?, stack: Swift.String?)
+  #endif
+}
+extension DatadogCore.Datadog.Configuration : DatadogInternal.InternalExtended {
+  public typealias ExtendedType = DatadogCore.Datadog.Configuration
+}
+extension DatadogInternal.InternalExtension where ExtendedType == DatadogCore.Datadog.Configuration {
+  public var additionalConfiguration: [Swift.String : Any] {
+    get
+    set
+  }
+}
+public let DatadogNTPServers: [Swift.String]
+public protocol ServerDateProvider {
+  func synchronize(update: @escaping (Foundation.TimeInterval) -> Swift.Void)
+}
+public protocol DataEncryption {
+  func encrypt(data: Foundation.Data) throws -> Foundation.Data
+  func decrypt(data: Foundation.Data) throws -> Foundation.Data
+}
+extension DatadogCore.Datadog {
+  public struct Configuration {
+    public enum BatchSize : Swift.CaseIterable {
+      case small
+      case medium
+      case large
+      public static func == (a: DatadogCore.Datadog.Configuration.BatchSize, b: DatadogCore.Datadog.Configuration.BatchSize) -> Swift.Bool
+      public typealias AllCases = [DatadogCore.Datadog.Configuration.BatchSize]
+      nonisolated public static var allCases: [DatadogCore.Datadog.Configuration.BatchSize] {
+        get
+      }
+      public func hash(into hasher: inout Swift.Hasher)
+      public var hashValue: Swift.Int {
+        get
+      }
+    }
+    public enum UploadFrequency : Swift.CaseIterable {
+      case frequent
+      case average
+      case rare
+      public static func == (a: DatadogCore.Datadog.Configuration.UploadFrequency, b: DatadogCore.Datadog.Configuration.UploadFrequency) -> Swift.Bool
+      public typealias AllCases = [DatadogCore.Datadog.Configuration.UploadFrequency]
+      nonisolated public static var allCases: [DatadogCore.Datadog.Configuration.UploadFrequency] {
+        get
+      }
+      public func hash(into hasher: inout Swift.Hasher)
+      public var hashValue: Swift.Int {
+        get
+      }
+    }
+    public enum BatchProcessingLevel : Swift.CaseIterable {
+      case low
+      case medium
+      case high
+      public static func == (a: DatadogCore.Datadog.Configuration.BatchProcessingLevel, b: DatadogCore.Datadog.Configuration.BatchProcessingLevel) -> Swift.Bool
+      public typealias AllCases = [DatadogCore.Datadog.Configuration.BatchProcessingLevel]
+      nonisolated public static var allCases: [DatadogCore.Datadog.Configuration.BatchProcessingLevel] {
+        get
+      }
+      public func hash(into hasher: inout Swift.Hasher)
+      public var hashValue: Swift.Int {
+        get
+      }
+    }
+    public var clientToken: Swift.String
+    public var env: Swift.String
+    public var site: DatadogInternal.DatadogSite
+    public var service: Swift.String?
+    public var version: Swift.String?
+    public var batchSize: DatadogCore.Datadog.Configuration.BatchSize
+    public var uploadFrequency: DatadogCore.Datadog.Configuration.UploadFrequency
+    public var proxyConfiguration: [Swift.AnyHashable : Any]?
+    public var encryption: (any DatadogCore.DataEncryption)?
+    public var serverDateProvider: any DatadogCore.ServerDateProvider
+    public var bundle: Foundation.Bundle
+    public var batchProcessingLevel: DatadogCore.Datadog.Configuration.BatchProcessingLevel
+    public var backgroundTasksEnabled: Swift.Bool
+    public struct RemoteConfiguration {
+      public var id: Swift.String
+      public var customURL: Foundation.URL?
+      #if compiler(>=5.3) && $NonescapableTypes
+      public init(id: Swift.String, customURL: Foundation.URL? = nil)
+      #endif
+    }
+    public var remoteConfiguration: DatadogCore.Datadog.Configuration.RemoteConfiguration?
+    #if compiler(>=5.3) && $NonescapableTypes
+    public init(clientToken: Swift.String, env: Swift.String, site: DatadogInternal.DatadogSite = .us1, service: Swift.String? = nil, version: Swift.String? = nil, bundle: Foundation.Bundle = .main, batchSize: DatadogCore.Datadog.Configuration.BatchSize = .medium, uploadFrequency: DatadogCore.Datadog.Configuration.UploadFrequency = .average, proxyConfiguration: [Swift.AnyHashable : Any]? = nil, encryption: (any DatadogCore.DataEncryption)? = nil, serverDateProvider: (any DatadogCore.ServerDateProvider)? = nil, batchProcessingLevel: DatadogCore.Datadog.Configuration.BatchProcessingLevel = .medium, backgroundTasksEnabled: Swift.Bool = false, remoteConfiguration: DatadogCore.Datadog.Configuration.RemoteConfiguration? = nil)
+    #endif
+  }
+}
+public enum Datadog {
+  #if compiler(>=5.3) && $NonescapableTypes
+  public static var verbosityLevel: DatadogInternal.CoreLoggerLevel? {
+    get
+    set
+  }
+  #endif
+  public static func isInitialized(instanceName name: Swift.String = CoreRegistry.defaultInstanceName) -> Swift.Bool
+  public static func sdkInstance(named name: Swift.String) -> any DatadogInternal.DatadogCoreProtocol
+  #if compiler(>=5.3) && $NonescapableTypes
+  public static func setUserInfo(id: Swift.String, name: Swift.String? = nil, email: Swift.String? = nil, extraInfo: [DatadogInternal.AttributeKey : any Swift.Encodable] = [:], in core: any DatadogInternal.DatadogCoreProtocol = CoreRegistry.default)
+  #endif
+  #if compiler(>=5.3) && $NonescapableTypes
+  public static func addUserExtraInfo(_ extraInfo: [DatadogInternal.AttributeKey : (any Swift.Encodable)?], in core: any DatadogInternal.DatadogCoreProtocol = CoreRegistry.default)
+  #endif
+  public static func clearUserInfo(in core: any DatadogInternal.DatadogCoreProtocol = CoreRegistry.default)
+  #if compiler(>=5.3) && $NonescapableTypes
+  public static func setAccountInfo(id: Swift.String, name: Swift.String? = nil, extraInfo: [DatadogInternal.AttributeKey : any Swift.Encodable] = [:], in core: any DatadogInternal.DatadogCoreProtocol = CoreRegistry.default)
+  #endif
+  #if compiler(>=5.3) && $NonescapableTypes
+  public static func addAccountExtraInfo(_ extraInfo: [DatadogInternal.AttributeKey : (any Swift.Encodable)?], in core: any DatadogInternal.DatadogCoreProtocol = CoreRegistry.default)
+  #endif
+  public static func clearAccountInfo(in core: any DatadogInternal.DatadogCoreProtocol = CoreRegistry.default)
+  public static func set(trackingConsent: DatadogInternal.TrackingConsent, in core: any DatadogInternal.DatadogCoreProtocol = CoreRegistry.default)
+  public static func clearAllData(in core: any DatadogInternal.DatadogCoreProtocol = CoreRegistry.default)
+  public static func stopInstance(named instanceName: Swift.String = CoreRegistry.defaultInstanceName)
+  @discardableResult
+  public static func initialize(with configuration: DatadogCore.Datadog.Configuration, trackingConsent: DatadogInternal.TrackingConsent, instanceName: Swift.String = CoreRegistry.defaultInstanceName) -> any DatadogInternal.DatadogCoreProtocol
+}
+extension DatadogCore.Datadog.Configuration.BatchSize : Swift.Equatable {}
+extension DatadogCore.Datadog.Configuration.BatchSize : Swift.Hashable {}
+extension DatadogCore.Datadog.Configuration.UploadFrequency : Swift.Equatable {}
+extension DatadogCore.Datadog.Configuration.UploadFrequency : Swift.Hashable {}
+extension DatadogCore.Datadog.Configuration.BatchProcessingLevel : Swift.Equatable {}
+extension DatadogCore.Datadog.Configuration.BatchProcessingLevel : Swift.Hashable {}

@@ -59,12 +59,19 @@ func Datadog_SetUserInfo(
     email: CString?,
     extraInfo: CString?
 ) {
-    let idString = decodeCString(cString: id)
+    guard let idString = decodeCString(cString: id) else {
+        return
+    }
     let nameString = decodeCString(cString: name)
     let emailString = decodeCString(cString: email)
     let decodedExtraInfo = decodeJsonAttributes(fromCString: extraInfo)
 
     Datadog.setUserInfo(id: idString, name: nameString, email: emailString, extraInfo: decodedExtraInfo)
+}
+
+@_cdecl("Datadog_ClearUserInfo")
+func Datadog_ClearUserInfo() {
+    Datadog.clearUserInfo()
 }
 
 @_cdecl("Datadog_AddUserExtraInfo")
@@ -83,6 +90,22 @@ func Datadog_SendDebugTelemetry(message: UnsafeMutablePointer<CChar>?) {
     if let messageString = String(cString: message, encoding: .utf8) {
         Datadog._internal.telemetry.debug(id: "datadog_unity:\(messageString)", message: messageString)
     }
+}
+
+// The internal telemetry proxy has no attributes parameter, so this reports through the core's telemetry.
+// The id includes the attributes, because telemetry is deduplicated by id.
+@_cdecl("Datadog_SendDebugTelemetryWithAttributes")
+func Datadog_SendDebugTelemetryWithAttributes(message: CString?, attributes: CString?) {
+    guard let messageString = decodeCString(cString: message) else {
+        return
+    }
+
+    let attributesString = decodeCString(cString: attributes) ?? ""
+    CoreRegistry.default.telemetry.debug(
+        id: "datadog_unity:\(messageString):\(attributesString)",
+        message: messageString,
+        attributes: decodeJsonAttributes(fromCString: attributes)
+    )
 }
 
 @_cdecl("Datadog_SendErrorTelemetry")
@@ -113,16 +136,6 @@ func Datadog_SendErrorTelemetry(
 @_cdecl("Datadog_ClearAllData")
 func Datadog_ClearAllData() {
     Datadog.clearAllData()
-}
-
-@_cdecl("Datadog_UpdateTelemetryConfiguration")
-func Datadog_UpdateTelemetryConfiguration(unityVersion: CString) {
-    guard let unityVersion = decodeCString(cString: unityVersion) else {
-        return
-    }
-
-    let core = CoreRegistry.default
-    core.telemetry.configuration(unityVersion: unityVersion)
 }
 
 @_cdecl("Datadog_FindImageLoadAddress")
